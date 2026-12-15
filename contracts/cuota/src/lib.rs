@@ -1,0 +1,849 @@
+//! Cuota — all-or-nothing group contribution escrow on Soroban.
+//!
+//! Family/friends pool a SEP-41 token (USDC SAC or a demo token) toward one
+//! named bill. Funds can only ever leave the contract to:
+//!   1. the pool's immutable named beneficiary (on claim), or
+//!   2. the original contributor (on refund), or
+//!   3. the matcher (on match refund).
+//! There is deliberately NO admin, redirect, or payee-change function, and
+//! the beneficiary can never be the organizer.
+//!
+//! Claim requires the beneficiary's `require_auth()` plus the preimage of a
+//! sha256 claim-code hash fixed at creation; the code is single-use because
+//! the pool is marked claimed before any transfer.
+//!
+//! A matcher may prefund a conditional matching tranche via `fund_match`.
+//! It unlocks only if non-match contributions reach an absolute
+//! `threshold_amount` at or before the match deadline (checked inside
+//! `contribute` and `fund_match`, so late contributions cannot unlock it
+//! retroactively). Otherwise it is refundable to the matcher, pull-based.
+
+#![no_std]
+
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, token, Address, Bytes, BytesN, Env,
+    String, Symbol,
+};
+
+/// Extend storage TTL when remaining life drops below ~5.8 days of ledgers,
+/// out to ~29 days. Applied on hot paths (instance + pool + contribution).
+const TTL_THRESHOLD: u32 = 100_000;
+const TTL_EXTEND_TO: u32 = 500_000;
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum Error {
+    PoolNotFound = 1,
+    InvalidTarget = 2,
+    InvalidDeadline = 3,
+    BeneficiaryIsOrganizer = 4,
+    InvalidClaimHash = 5,
+    InvalidAmount = 6,
+    DeadlinePassed = 7,
+    AlreadyClaimed = 8,
+    TargetNotMet = 9,
+    WrongBeneficiary = 10,
+    WrongClaimCode = 11,
+    RefundNotAvailable = 12,
+    MatchAlreadyFunded = 13,
+    InvalidMatch = 14,
+    Overflow = 15,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pool {
+    /// Creator of the pool. Can never receive pool funds.
+    pub organizer: Address,
+    /// Immutable named beneficiary. The only possible claim recipient.
+    pub beneficiary: Address,
+    /// SEP-41 token for this pool (USDC SAC, demo token, ...).
+    pub token: Address,
+    /// Human-readable bill name, e.g. "Mum's hospital bill".
+    pub name: String,
+    /// All-or-nothing target, in token base units.
+    pub target: i128,
+    /// Contributions accepted while ledger timestamp <= deadline.
+    pub deadline: u64,
+    /// sha256(claim code), fixed at creation.
+    pub claim_hash: BytesN<32>,
+    pub created_at: u64,
+    /// Sum of non-match contributions (refunds are tracked per contributor).
+    pub total_contributed: i128,
+    pub claimed: bool,
+    // --- conditional matching tranche (all zero/None until fund_match) ---
+    pub matcher: Option<Address>,
+    pub match_amount: i128,
+    /// Absolute non-match contribution total required to unlock the match.
+    pub match_threshold: i128,
+    pub match_deadline: u64,
+    pub match_unlocked: bool,
+    pub match_refunded: bool,
+}
+
+#[contracttype]
+#[derive(Clone)]
+enum DataKey {
+    PoolCount,
+    Pool(u64),
+    Contribution(u64, Address),
+}
+
+#[contract]
+pub struct Cuota;
+
+#[contractimpl]
+impl Cuota {
+    /// Create a pool. Returns its pool_id (monotonic u64 counter from 0).
+    ///
+    /// `claim_hash` is sha256 of the claim code the beneficiary will present.
+    /// The beneficiary is immutable and must differ from the organizer.
+    pub fn create_pool(
+        env: Env,
+        organizer: Address,
+        beneficiary: Address,
+        token: Address,
+        name: String,
+        target: i128,
+        deadline: u64,
+        claim_hash: BytesN<32>,
+    ) -> Result<u64, Error> {
+        organizer.require_auth();
+        if target <= 0 {
+            return Err(Error::InvalidTarget);
+        }
+        if deadline <= env.ledger().timestamp() {
+            return Err(Error::InvalidDeadline);
+        }
+        if beneficiary == organizer {
+            return Err(Error::BeneficiaryIsOrganizer);
+        }
+        if claim_hash == BytesN::from_array(&env, &[0u8; 32]) {
+            return Err(Error::InvalidClaimHash);
+        }
+
+        let pool_id: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::PoolCount)
+            .unwrap_or(0);
+        env.storage()
+            .instance()
+            .set(&DataKey::PoolCount, &(pool_id + 1));
+        extend_instance_ttl(&env);
+
+        let pool = Pool {
+            organizer: organizer.clone(),
+            beneficiary: beneficiary.clone(),
+            token,
+            name,
+            target,
+            deadline,
+            claim_hash,
+            created_at: env.ledger().timestamp(),
+            total_contributed: 0,
+            claimed: false,
+            matcher: None,
+            match_amount: 0,
+            match_threshold: 0,
+            match_deadline: 0,
+            match_unlocked: false,
+            match_refunded: false,
+        };
+        save_pool(&env, pool_id, &pool);
+
+        env.events().publish(
+            (Symbol::new(&env, "create"), pool_id),
+            (organizer, beneficiary, target, deadline),
+        );
+        Ok(pool_id)
+    }
+
+    /// Prefund a conditional matching tranche for a pool (once per pool).
+    ///
+    /// The matcher transfers `amount` into escrow now. It unlocks — counting
+    /// toward the target and paying out to the beneficiary on claim — only
+    /// if non-match contributions reach `threshold_amount` at or before
+    /// `match_deadline`. Otherwise anyone may trigger `match_refund` after
+    /// the match deadline and the full amount returns to the matcher.
+    pub fn fund_match(
+        env: Env,
+        pool_id: u64,
+        matcher: Address,
+        amount: i128,
+        threshold_amount: i128,
+        match_deadline: u64,
+    ) -> Result<(), Error> {
+        matcher.require_auth();
+        let mut pool = load_pool(&env, pool_id)?;
+        if pool.claimed {
+            return Err(Error::AlreadyClaimed);
+        }
+        if pool.matcher.is_some() {
+            return Err(Error::MatchAlreadyFunded);
+        }
+        let now = env.ledger().timestamp();
+        if amount <= 0
+            || threshold_amount <= 0
+            || match_deadline <= now
+            || match_deadline > pool.deadline
+        {
+            return Err(Error::InvalidMatch);
+        }
+
+        // Record before transfer (checks-effects-interactions).
+        pool.matcher = Some(matcher.clone());
+        pool.match_amount = amount;
+        pool.match_threshold = threshold_amount;
+        pool.match_deadline = match_deadline;
+        // Contributions may already have crossed the threshold.
+        let unlocked_now = maybe_unlock_match(&env, pool_id, &mut pool);
+        save_pool(&env, pool_id, &pool);
+
+        token::Client::new(&env, &pool.token).transfer(
+            &matcher,
+            &env.current_contract_address(),
+            &amount,
+        );
+
+        env.events().publish(
+            (Symbol::new(&env, "match_funded"), pool_id),
+            (matcher, amount, threshold_amount, match_deadline),
+        );
+        if unlocked_now {
+            publish_match_unlock(&env, pool_id, &pool);
+        }
+        Ok(())
+    }
+
+    /// Contribute to a pool. Rejected after the deadline or after claim.
+    /// Overfunding past the target is allowed; the beneficiary claims all.
+    pub fn contribute(
+        env: Env,
+        pool_id: u64,
+        contributor: Address,
+        amount: i128,
+    ) -> Result<i128, Error> {
+        contributor.require_auth();
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let mut pool = load_pool(&env, pool_id)?;
+        if pool.claimed {
+            return Err(Error::AlreadyClaimed);
+        }
+        if env.ledger().timestamp() > pool.deadline {
+            return Err(Error::DeadlinePassed);
+        }
+
+        let key = DataKey::Contribution(pool_id, contributor.clone());
+        let previous: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        let new_contribution = previous.checked_add(amount).ok_or(Error::Overflow)?;
+        pool.total_contributed = pool
+            .total_contributed
+            .checked_add(amount)
+            .ok_or(Error::Overflow)?;
+
+        // Effects before interaction.
+        env.storage().persistent().set(&key, &new_contribution);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        let unlocked_now = maybe_unlock_match(&env, pool_id, &mut pool);
+        save_pool(&env, pool_id, &pool);
+
+        token::Client::new(&env, &pool.token).transfer(
+            &contributor,
+            &env.current_contract_address(),
+            &amount,
+        );
+
+        env.events().publish(
+            (Symbol::new(&env, "contribute"), pool_id),
+            (contributor, amount, pool.total_contributed),
+        );
+        if unlocked_now {
+            publish_match_unlock(&env, pool_id, &pool);
+        }
+        Ok(pool.total_contributed)
+    }
+
+    /// Claim the pool to its immutable beneficiary.
+    ///
+    /// Requires: caller address == beneficiary, beneficiary `require_auth()`,
+    /// effective total (contributions + unlocked match) >= target, and the
+    /// claim-code preimage matching the stored sha256 hash. Single-use: the
+    /// pool is marked claimed before transfer, so a second claim (or any
+    /// replay of the code) is rejected. Claim stays open after the deadline
+    /// as long as the target was met by contributions made in time.
+    /// Returns the amount paid.
+    pub fn claim(
+        env: Env,
+        pool_id: u64,
+        beneficiary: Address,
+        claim_code: Bytes,
+    ) -> Result<i128, Error> {
+        let mut pool = load_pool(&env, pool_id)?;
+        if pool.claimed {
+            return Err(Error::AlreadyClaimed);
+        }
+        if beneficiary != pool.beneficiary {
+            return Err(Error::WrongBeneficiary);
+        }
+        beneficiary.require_auth();
+        if effective_total(&pool) < pool.target {
+            return Err(Error::TargetNotMet);
+        }
+        let presented = env.crypto().sha256(&claim_code).to_bytes();
+        if presented != pool.claim_hash {
+            return Err(Error::WrongClaimCode);
+        }
+
+        let amount = effective_total(&pool);
+        // Burn the claim before transferring: single-use code, no double pay.
+        pool.claimed = true;
+        save_pool(&env, pool_id, &pool);
+
+        token::Client::new(&env, &pool.token).transfer(
+            &env.current_contract_address(),
+            &pool.beneficiary,
+            &amount,
+        );
+
+        env.events().publish(
+            (Symbol::new(&env, "claim"), pool_id),
+            (pool.beneficiary.clone(), amount),
+        );
+        Ok(amount)
+    }
+
+    /// Refund one contributor after a missed target. Pull-based and
+    /// idempotent: anyone may trigger it, funds go only to that contributor,
+    /// their recorded contribution is zeroed before transfer, and a repeat
+    /// call pays 0. Rejected before the deadline, after a claim, or when the
+    /// target was met. Returns the amount paid (0 if nothing to refund).
+    pub fn refund(env: Env, pool_id: u64, contributor: Address) -> Result<i128, Error> {
+        let pool = load_pool(&env, pool_id)?;
+        if pool.claimed || effective_total(&pool) >= pool.target {
+            return Err(Error::RefundNotAvailable);
+        }
+        if env.ledger().timestamp() <= pool.deadline {
+            return Err(Error::RefundNotAvailable);
+        }
+
+        let key = DataKey::Contribution(pool_id, contributor.clone());
+        let amount: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if amount == 0 {
+            return Ok(0);
+        }
+        // Zero before transfer: a second call can never double-pay.
+        env.storage().persistent().set(&key, &0i128);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        extend_pool_ttl(&env, pool_id);
+
+        token::Client::new(&env, &pool.token).transfer(
+            &env.current_contract_address(),
+            &contributor,
+            &amount,
+        );
+
+        env.events().publish(
+            (Symbol::new(&env, "refund"), pool_id),
+            (contributor, amount),
+        );
+        Ok(amount)
+    }
+
+    /// Refund the matching tranche to the matcher if it never unlocked.
+    /// Pull-based and idempotent like `refund`: anyone may trigger it after
+    /// the match deadline, funds go only to the matcher, repeat calls pay 0.
+    /// An unlocked match is never refundable here — it pays the beneficiary
+    /// on claim. Returns the amount paid.
+    pub fn match_refund(env: Env, pool_id: u64) -> Result<i128, Error> {
+        let mut pool = load_pool(&env, pool_id)?;
+        let matcher = match &pool.matcher {
+            Some(m) => m.clone(),
+            None => return Ok(0),
+        };
+        if pool.match_unlocked || pool.match_refunded || pool.match_amount == 0 {
+            return Ok(0);
+        }
+        if env.ledger().timestamp() <= pool.match_deadline {
+            return Err(Error::RefundNotAvailable);
+        }
+
+        let amount = pool.match_amount;
+        // Zero/flag before transfer: idempotent, no double pay.
+        pool.match_refunded = true;
+        pool.match_amount = 0;
+        save_pool(&env, pool_id, &pool);
+
+        token::Client::new(&env, &pool.token).transfer(
+            &env.current_contract_address(),
+            &matcher,
+            &amount,
+        );
+
+        env.events().publish(
+            (Symbol::new(&env, "match_refund"), pool_id),
+            (matcher, amount),
+        );
+        Ok(amount)
+    }
+
+    // --- views ---
+
+    pub fn get_pool(env: Env, pool_id: u64) -> Result<Pool, Error> {
+        load_pool(&env, pool_id)
+    }
+
+    pub fn get_contribution(env: Env, pool_id: u64, contributor: Address) -> i128 {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Contribution(pool_id, contributor))
+            .unwrap_or(0)
+    }
+
+    pub fn pool_count(env: Env) -> u64 {
+        env.storage()
+            .instance()
+            .get(&DataKey::PoolCount)
+            .unwrap_or(0)
+    }
+
+    /// Contributions plus the match tranche if (and only if) it unlocked.
+    pub fn effective_total(env: Env, pool_id: u64) -> Result<i128, Error> {
+        let pool = load_pool(&env, pool_id)?;
+        Ok(effective_total(&pool))
+    }
+}
+
+fn effective_total(pool: &Pool) -> i128 {
+    if pool.match_unlocked {
+        pool.total_contributed + pool.match_amount
+    } else {
+        pool.total_contributed
+    }
+}
+
+/// Unlock the match if the threshold has been crossed in time.
+/// Returns true only on the transition, so the event fires exactly once.
+fn maybe_unlock_match(env: &Env, _pool_id: u64, pool: &mut Pool) -> bool {
+    if pool.matcher.is_some()
+        && !pool.match_unlocked
+        && !pool.match_refunded
+        && env.ledger().timestamp() <= pool.match_deadline
+        && pool.total_contributed >= pool.match_threshold
+    {
+        pool.match_unlocked = true;
+        return true;
+    }
+    false
+}
+
+fn publish_match_unlock(env: &Env, pool_id: u64, pool: &Pool) {
+    if let Some(matcher) = &pool.matcher {
+        env.events().publish(
+            (Symbol::new(env, "match_unlock"), pool_id),
+            (matcher.clone(), pool.match_amount, pool.total_contributed),
+        );
+    }
+}
+
+fn load_pool(env: &Env, pool_id: u64) -> Result<Pool, Error> {
+    let key = DataKey::Pool(pool_id);
+    let pool: Pool = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .ok_or(Error::PoolNotFound)?;
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    extend_instance_ttl(env);
+    Ok(pool)
+}
+
+fn save_pool(env: &Env, pool_id: u64, pool: &Pool) {
+    let key = DataKey::Pool(pool_id);
+    env.storage().persistent().set(&key, pool);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    extend_instance_ttl(env);
+}
+
+fn extend_pool_ttl(env: &Env, pool_id: u64) {
+    env.storage().persistent().extend_ttl(
+        &DataKey::Pool(pool_id),
+        TTL_THRESHOLD,
+        TTL_EXTEND_TO,
+    );
+    extend_instance_ttl(env);
+}
+
+fn extend_instance_ttl(env: &Env) {
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use soroban_sdk::testutils::{Address as _, Ledger as _};
+
+    const NOW: u64 = 1_000;
+    const DEADLINE: u64 = 2_000;
+    const MATCH_DEADLINE: u64 = 1_500;
+    const CODE: &[u8] = b"family-code-7421";
+
+    struct Setup {
+        env: Env,
+        contract_id: Address,
+        token_id: Address,
+        organizer: Address,
+        beneficiary: Address,
+        alice: Address,
+        bob: Address,
+        matcher: Address,
+    }
+
+    fn setup() -> Setup {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().set_timestamp(NOW);
+
+        let contract_id = env.register(Cuota, ());
+
+        let token_admin = Address::generate(&env);
+        let token_id = env
+            .register_stellar_asset_contract_v2(token_admin)
+            .address();
+
+        let s = Setup {
+            organizer: Address::generate(&env),
+            beneficiary: Address::generate(&env),
+            alice: Address::generate(&env),
+            bob: Address::generate(&env),
+            matcher: Address::generate(&env),
+            env,
+            contract_id,
+            token_id,
+        };
+        for who in [&s.alice, &s.bob, &s.matcher, &s.organizer] {
+            mint(&s, who, 10_000);
+        }
+        s
+    }
+
+    fn mint(s: &Setup, to: &Address, amount: i128) {
+        token::StellarAssetClient::new(&s.env, &s.token_id).mint(to, &amount);
+    }
+
+    fn balance(s: &Setup, who: &Address) -> i128 {
+        token::Client::new(&s.env, &s.token_id).balance(who)
+    }
+
+    fn client(s: &Setup) -> CuotaClient<'_> {
+        CuotaClient::new(&s.env, &s.contract_id)
+    }
+
+    fn claim_hash(s: &Setup) -> BytesN<32> {
+        s.env
+            .crypto()
+            .sha256(&Bytes::from_slice(&s.env, CODE))
+            .to_bytes()
+    }
+
+    fn code(s: &Setup) -> Bytes {
+        Bytes::from_slice(&s.env, CODE)
+    }
+
+    fn create(s: &Setup, target: i128) -> u64 {
+        client(s).create_pool(
+            &s.organizer,
+            &s.beneficiary,
+            &s.token_id,
+            &String::from_str(&s.env, "Mum's hospital bill"),
+            &target,
+            &DEADLINE,
+            &claim_hash(s),
+        )
+    }
+
+    #[test]
+    fn create_pool_assigns_ids_and_stores_terms() {
+        let s = setup();
+        let id0 = create(&s, 1_000);
+        let id1 = create(&s, 500);
+        assert_eq!(id0, 0);
+        assert_eq!(id1, 1);
+        assert_eq!(client(&s).pool_count(), 2);
+
+        let pool = client(&s).get_pool(&id0);
+        assert_eq!(pool.organizer, s.organizer);
+        assert_eq!(pool.beneficiary, s.beneficiary);
+        assert_eq!(pool.token, s.token_id);
+        assert_eq!(pool.target, 1_000);
+        assert_eq!(pool.deadline, DEADLINE);
+        assert_eq!(pool.claim_hash, claim_hash(&s));
+        assert_eq!(pool.total_contributed, 0);
+        assert!(!pool.claimed);
+        assert_eq!(pool.matcher, None);
+    }
+
+    #[test]
+    fn create_pool_rejects_organizer_as_beneficiary() {
+        let s = setup();
+        let res = client(&s).try_create_pool(
+            &s.organizer,
+            &s.organizer,
+            &s.token_id,
+            &String::from_str(&s.env, "Redirect attempt"),
+            &1_000,
+            &DEADLINE,
+            &claim_hash(&s),
+        );
+        assert_eq!(res, Err(Ok(Error::BeneficiaryIsOrganizer)));
+    }
+
+    #[test]
+    fn contribute_moves_funds_and_tracks_per_contributor() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        let total = client(&s).contribute(&id, &s.alice, &400);
+        assert_eq!(total, 400);
+        let total = client(&s).contribute(&id, &s.bob, &250);
+        assert_eq!(total, 650);
+        let total = client(&s).contribute(&id, &s.alice, &50);
+        assert_eq!(total, 700);
+
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 450);
+        assert_eq!(client(&s).get_contribution(&id, &s.bob), 250);
+        assert_eq!(balance(&s, &s.contract_id), 700);
+        assert_eq!(balance(&s, &s.alice), 10_000 - 450);
+    }
+
+    #[test]
+    fn target_met_claim_with_code_pays_beneficiary() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &600);
+        client(&s).contribute(&id, &s.bob, &400);
+
+        let paid = client(&s).claim(&id, &s.beneficiary, &code(&s));
+        assert_eq!(paid, 1_000);
+        assert_eq!(balance(&s, &s.beneficiary), 1_000);
+        assert_eq!(balance(&s, &s.contract_id), 0);
+        assert!(client(&s).get_pool(&id).claimed);
+    }
+
+    #[test]
+    fn wrong_code_rejected_and_funds_stay() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &1_000);
+
+        let wrong = Bytes::from_slice(&s.env, b"not-the-code");
+        let res = client(&s).try_claim(&id, &s.beneficiary, &wrong);
+        assert_eq!(res, Err(Ok(Error::WrongClaimCode)));
+        assert_eq!(balance(&s, &s.beneficiary), 0);
+        assert_eq!(balance(&s, &s.contract_id), 1_000);
+        assert!(!client(&s).get_pool(&id).claimed);
+
+        // Correct code still works afterwards.
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+    }
+
+    #[test]
+    fn wrong_account_rejected_even_with_code() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &1_000);
+
+        // A random third party holding the code cannot claim.
+        let stranger = Address::generate(&s.env);
+        let res = client(&s).try_claim(&id, &stranger, &code(&s));
+        assert_eq!(res, Err(Ok(Error::WrongBeneficiary)));
+
+        // Nor can anyone claim as the beneficiary without beneficiary auth:
+        // drop all mocked auths and the require_auth must fail the call.
+        s.env.set_auths(&[]);
+        let res = client(&s).try_claim(&id, &s.beneficiary, &code(&s));
+        assert!(res.is_err());
+        assert_eq!(balance(&s, &s.beneficiary), 0);
+        assert_eq!(balance(&s, &s.contract_id), 1_000);
+    }
+
+    #[test]
+    fn organizer_claim_fails_redirect_impossible() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &1_000);
+
+        // Organizer knows the code (they set the hash) and still cannot claim.
+        let res = client(&s).try_claim(&id, &s.organizer, &code(&s));
+        assert_eq!(res, Err(Ok(Error::WrongBeneficiary)));
+        assert_eq!(balance(&s, &s.organizer), 10_000);
+        assert_eq!(balance(&s, &s.contract_id), 1_000);
+    }
+
+    #[test]
+    fn missed_deadline_refunds_are_pull_based_and_idempotent() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &300);
+        client(&s).contribute(&id, &s.bob, &200);
+
+        s.env.ledger().set_timestamp(DEADLINE + 1);
+
+        // Anyone can trigger; funds go only to the contributor.
+        let paid = client(&s).refund(&id, &s.alice);
+        assert_eq!(paid, 300);
+        assert_eq!(balance(&s, &s.alice), 10_000);
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 0);
+
+        // Second refund pays 0, no double pay.
+        let paid_again = client(&s).refund(&id, &s.alice);
+        assert_eq!(paid_again, 0);
+        assert_eq!(balance(&s, &s.alice), 10_000);
+
+        assert_eq!(client(&s).refund(&id, &s.bob), 200);
+        assert_eq!(balance(&s, &s.bob), 10_000);
+        assert_eq!(balance(&s, &s.contract_id), 0);
+
+        // Beneficiary gets nothing from a missed pool.
+        let res = client(&s).try_claim(&id, &s.beneficiary, &code(&s));
+        assert_eq!(res, Err(Ok(Error::TargetNotMet)));
+    }
+
+    #[test]
+    fn matching_unlocks_at_threshold_and_pays_on_claim() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).fund_match(&id, &s.matcher, &400, &600, &MATCH_DEADLINE);
+        assert_eq!(balance(&s, &s.contract_id), 400);
+        assert!(!client(&s).get_pool(&id).match_unlocked);
+
+        client(&s).contribute(&id, &s.alice, &599);
+        assert!(!client(&s).get_pool(&id).match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 599);
+
+        // Crossing the absolute threshold unlocks the tranche.
+        client(&s).contribute(&id, &s.bob, &1);
+        let pool = client(&s).get_pool(&id);
+        assert!(pool.match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 1_000);
+
+        // Unlocked match is not refundable to the matcher.
+        s.env.ledger().set_timestamp(MATCH_DEADLINE + 1);
+        assert_eq!(client(&s).match_refund(&id), 0);
+
+        // Match counts toward the target: 600 + 400 claims in full.
+        let paid = client(&s).claim(&id, &s.beneficiary, &code(&s));
+        assert_eq!(paid, 1_000);
+        assert_eq!(balance(&s, &s.beneficiary), 1_000);
+        assert_eq!(balance(&s, &s.contract_id), 0);
+    }
+
+    #[test]
+    fn matching_refunds_to_matcher_on_miss() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).fund_match(&id, &s.matcher, &400, &600, &MATCH_DEADLINE);
+        client(&s).contribute(&id, &s.alice, &500);
+
+        // Too early: match deadline not reached.
+        let res = client(&s).try_match_refund(&id);
+        assert_eq!(res, Err(Ok(Error::RefundNotAvailable)));
+
+        // Threshold crossed only after the match deadline: no retro-unlock.
+        s.env.ledger().set_timestamp(MATCH_DEADLINE + 1);
+        client(&s).contribute(&id, &s.bob, &200);
+        assert!(!client(&s).get_pool(&id).match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 700);
+
+        // Pull-based refund to the matcher only, idempotent.
+        assert_eq!(client(&s).match_refund(&id), 400);
+        assert_eq!(balance(&s, &s.matcher), 10_000);
+        assert_eq!(client(&s).match_refund(&id), 0);
+        assert_eq!(balance(&s, &s.matcher), 10_000);
+
+        // Contributors still refund in full after the pool deadline.
+        s.env.ledger().set_timestamp(DEADLINE + 1);
+        assert_eq!(client(&s).refund(&id, &s.alice), 500);
+        assert_eq!(client(&s).refund(&id, &s.bob), 200);
+        assert_eq!(balance(&s, &s.contract_id), 0);
+    }
+
+    #[test]
+    fn double_claim_rejected() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &1_000);
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+
+        let res = client(&s).try_claim(&id, &s.beneficiary, &code(&s));
+        assert_eq!(res, Err(Ok(Error::AlreadyClaimed)));
+        assert_eq!(balance(&s, &s.beneficiary), 1_000);
+
+        // Contributing to a claimed pool is also rejected.
+        let res = client(&s).try_contribute(&id, &s.alice, &10);
+        assert_eq!(res, Err(Ok(Error::AlreadyClaimed)));
+    }
+
+    #[test]
+    fn contribute_after_deadline_rejected() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &100);
+
+        s.env.ledger().set_timestamp(DEADLINE + 1);
+        let res = client(&s).try_contribute(&id, &s.alice, &100);
+        assert_eq!(res, Err(Ok(Error::DeadlinePassed)));
+        assert_eq!(balance(&s, &s.contract_id), 100);
+    }
+
+    #[test]
+    fn refund_before_deadline_rejected() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &100);
+
+        let res = client(&s).try_refund(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::RefundNotAvailable)));
+        assert_eq!(balance(&s, &s.contract_id), 100);
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 100);
+    }
+
+    #[test]
+    fn claim_before_target_rejected() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &999);
+
+        let res = client(&s).try_claim(&id, &s.beneficiary, &code(&s));
+        assert_eq!(res, Err(Ok(Error::TargetNotMet)));
+        assert_eq!(balance(&s, &s.beneficiary), 0);
+        assert_eq!(balance(&s, &s.contract_id), 999);
+    }
+
+    #[test]
+    fn claim_after_deadline_works_if_target_met_in_time() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &1_000);
+
+        s.env.ledger().set_timestamp(DEADLINE + 500);
+        // Refunds are not available once the target was met.
+        let res = client(&s).try_refund(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::RefundNotAvailable)));
+        // Beneficiary can still claim with the code.
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+        assert_eq!(balance(&s, &s.beneficiary), 1_000);
+    }
+}

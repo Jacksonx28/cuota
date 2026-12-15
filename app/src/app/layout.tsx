@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import { Header, Footer } from "@/components/Chrome";
+/* Self-hosted via Fontsource (no Google Fonts request at build or run
+   time). Newsreader: a newspaper serif with real optical sizes, chosen
+   because a bill is a printed document. Schibsted Grotesk: plain-spoken
+   UI text that stays out of the serif's way. IBM Plex Mono for hashes. */
+import "@fontsource-variable/newsreader";
+import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/600.css";
+import "./globals.css";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const title = "Cuota: everyone pays their share, nobody holds the money";
+const description =
+  "Family and friends pool USDC toward one named bill. A Soroban escrow on Stellar releases it only to the named beneficiary, or refunds everyone if the target is missed.";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    siteName: "Cuota",
+    title,
+    description,
+    url: siteUrl,
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "A printed Cuota bill showing contributions filling toward a target",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: ["/opengraph-image"],
+  },
+};
+
+export const viewport = { themeColor: "#faf4e8" };
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body>
+        <Header />
+        <main>{children}</main>
+        <Footer />
+      </body>
+    </html>
+  );
+}

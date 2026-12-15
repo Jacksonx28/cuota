@@ -1,0 +1,61 @@
+{
+  "network": "testnet",
+  "passphrase": "Test SDF Network ; September 2015",
+  "startedAt": "2026-12-15T20:15:59.709Z",
+  "txs": {
+    "trustline_contributor": "1d6d520fe1fc45a6915c6ca891ed6fe16854af27e37360493b230dd51fb6b710",
+    "issue_contributor": "b0cf9c88e5284f359b192d0f710b1cce7ff7440064d52d41254019569cb18c2d",
+    "trustline_contributor2": "b92523887e78a50f2c1f2fe49093bac1994c0adacc5b1231af8eabeec14f5f17",
+    "issue_contributor2": "592f3f64c7e0d243b91d144b9906486bce1b68dab493cbed40f1b2129ea58c64",
+    "trustline_matcher": "bb5cd175577abd855df014fa4b8f8c737f1338928bf26123457cc951a030df5e",
+    "issue_matcher": "cea62c2c885af5671bec1fec3b9c4185b894f5956a81e45e0f67c5c18194cd75",
+    "deploy_token_sac": "cabcfb641c2ecc2344700e48a31b40d6d68d58c70e34e0cb58dd6c1dc4aa0b4a",
+    "upload_wasm": "013764e522d06f6c3f27365b4fd157ddb200dc0d5c4e70f34fbdb0ca67990732",
+    "deploy_cuota": "58020e26c47bf2a5d404576fc13c76e694c230f7ae429406acd0e8adb68b9778",
+    "sponsored_beneficiary": "8975de72885c4d2714268e68019e77fcad6001db3b216cbbd8626993f88a9ad5",
+    "create_pool": "3d30e9a11a67b6b89a1b1ef99ef795c1107b8abf472da70dea9eee2e9ad4eb84",
+    "fund_match": "e41b8ae22ad60e292e16db7be8fa20a926a7d9518e74d700296139b073d87625",
+    "contribute_1": "0c96d4f33146a251f57274bca23e15c620ac2a1a67f16530d653c8b25781d5c7",
+    "contribute_2_unlocks_match": "21a661abbb592ab4012b37181a805fd81d2b7ab07521b10a7f1616e1ad6ab53b",
+    "claim_fee_bump": "8d8e584bac69d82c8e46c76f55550e7da7126b2cb90c666e70286211defadf91",
+    "create_pool_missed": "803a6d62707bcf5f6d7a6cdb1983acc527457170195a8e5928e31d9c14fef894",
+    "fund_match_missed": "c3de1669353a331ac8f7eee278a9e8ad82fb2c915ee103afb77cf8c3da68705d",
+    "contribute_missed": "9ac4f7fd30ff2fa0935b5e6788f39cdc54114ef60d389623be4480c6e975622a",
+    "refund": "917af44356ffd84afdc5382d3dc6e903883e511d63a8884a7dc4386583cb3176",
+    "refund_repeat_idempotent": "ee6fc3809c78a4e4308428e36f0b2304e69d82ae7aa436cc8c7f7a7b7fc451f9",
+    "match_refund": "efa803ce31639ff549eba9bc89ca9ea673c7640621df9999ee9ae106654c9fb8"
+  },
+  "accounts": {
+    "organizer": "GDED2PKKX6YT2765HTYFDN4BAPEVJXZZR5SNTDF466ZQGIWYIWBQDZTT",
+    "contributor": "GCRZQTJWGGKWNRFCNRRA253HMGYL7PNASLSRMK6MLE46Y3YOX5IPGABV",
+    "contributor2": "GBYCE4EL2GCLVPOAWHIT6XTXU4K3ECJRIJYT4SZ3RFJCEZQXLWE6Q7BZ",
+    "matcher": "GAQXQGKJUVHZKLLFSJS75ZYGGUOX7L2JIE5KZRNIN7CUPO7XXTTQSX4E",
+    "sponsor": "GAJ7SZY7RXK7MKYPEGOHOQFRUUB2DAY3CHSGDLQEBY5EW35SVZVD3VDT",
+    "issuer": "GCV7IWSGI5KR7RQHF25OJ6WQPIKODQXEPZNTZM6VAZRFWZIWCON3SCIF",
+    "beneficiary": "GC2KABOKMG64IKUBMII7HZ2XPKS5THF4C7YL3HULRVQVVZZEJT37CNEE"
+  },
+  "tokenNote": "Test USDC-like asset issued by our testnet issuer, wrapped as SAC. Not Circle USDC.",
+  "tokenId": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+  "contractId": "CDWXQ67K5DTYFEZBX67Z6GQJW7YAX7TGIFFIVLSQWSWSOWU34AQLGTHE",
+  "beneficiaryBefore": {
+    "xlm": "0.0000000",
+    "sponsor": "GAJ7SZY7RXK7MKYPEGOHOQFRUUB2DAY3CHSGDLQEBY5EW35SVZVD3VDT",
+    "numSponsoring": 0,
+    "numSponsored": 3
+  },
+  "poolId": 0,
+  "effectiveTotal": "600000000",
+  "organizerClaimRejected": true,
+  "wrongCodeRejected": true,
+  "beneficiaryTokenBefore": "0",
+  "beneficiaryTokenAfter": "600000000",
+  "beneficiaryAfter": {
+    "xlm": "0.0000000"
+  },
+  "missedPoolId": 1,
+  "refundAmount": "50000000",
+  "refundRepeatAmount": "0",
+  "matchRefundAmount": "100000000",
+  "contributorRefundDelta": "50000000",
+  "finishedAt": "2026-12-15T20:20:35.227Z"
+}
