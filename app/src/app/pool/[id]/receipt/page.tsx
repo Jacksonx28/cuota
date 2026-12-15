@@ -2,7 +2,8 @@ import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlugCircleXmark, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { Bill } from "@/components/Bill";
-import { DEMO_PAID_POOL, fetchPool } from "@/lib/cuota";
+import { DEMO_PAID_POOL, EXPLORER_TX, fetchPool, fmtUsdc, shortAddress, shortHash } from "@/lib/cuota";
+import { PoolActions } from "@/components/PoolActions";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,35 @@ export default async function ReceiptPage({
         </p>
       </div>
       <Bill pool={pool} />
+      {pool.events.length > 0 && (
+        <section className="form-card" style={{ marginTop: 24 }} aria-labelledby="events-heading">
+          <h2 className="serif" id="events-heading" style={{ fontSize: 24, marginBottom: 8 }}>
+            On-chain record
+          </h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Every line below is a contract event. Tap a hash to check it on
+            Stellar Expert.
+          </p>
+          <ul className="line-items" aria-label="Contract events">
+            {pool.events.map((e, i) => (
+              <li key={`${e.txHash}-${i}`}>
+                <span className="who">{e.kind.replaceAll("_", " ")}</span>
+                {e.address && <span className="when mono">{shortAddress(e.address)}</span>}
+                <span className="leader" aria-hidden="true" />
+                {e.amountUsdc !== undefined && (
+                  <span className="amt">{fmtUsdc(e.amountUsdc)} USDC</span>
+                )}
+                <a className="mono" href={`${EXPLORER_TX}/${e.txHash}`} target="_blank" rel="noreferrer">
+                  {shortHash(e.txHash)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div style={{ marginTop: 24 }}>
+        <PoolActions pool={pool} />
+      </div>
       <p style={{ marginTop: 28 }}>
         <Link href={`/pool/${id}`}>
           <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" /> Back to the bill

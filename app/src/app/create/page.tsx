@@ -8,7 +8,13 @@ import {
   faPenToSquare,
   faHandHoldingHeart,
 } from "@fortawesome/free-solid-svg-icons";
-import { generateClaimCode, writeNotReady } from "@/lib/cuota";
+import Link from "next/link";
+import { Pool, generateClaimCode } from "@/lib/cuota";
+import { useWallet } from "@/lib/wallet";
+import { createPool, fundMatch } from "@/lib/tx";
+import { WalletPicker } from "@/components/WalletPicker";
+import { ShareBill } from "@/components/ShareBill";
+import { TxStatus, TxState } from "@/components/TxStatus";
 
 interface Errors {
   title?: string;
@@ -31,7 +37,10 @@ export default function CreatePage() {
   const [matchThreshold, setMatchThreshold] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [txState, setTxState] = useState<TxState>({ phase: "idle" });
+  const [created, setCreated] = useState<Pool | null>(null);
+  const { signer } = useWallet();
+  const busy = txState.phase === "pending";
 
   useEffect(() => {
     setClaimCode(generateClaimCode());
@@ -77,13 +86,68 @@ export default function CreatePage() {
     setErrors(e);
     setFormError(null);
     if (Object.keys(e).length > 0) return;
-    setBusy(true);
-    // TODO(binding): call create_pool on the contract with the claim code
-    // hash once the deployed interface is confirmed. Until then this
-    // reports the honest state instead of pretending a bill exists.
-    const res = await writeNotReady("creating this bill");
-    setBusy(false);
-    if (!res.ok) setFormError(res.error ?? "Something went wrong.");
+    if (!signer) {
+      setFormError("Connect Freighter or pick the demo wallet first. The organiser signs the bill into existence, then can never touch the money.");
+      return;
+    }
+    if (beneficiary.trim() === signer.address) {
+      setErrors({ beneficiary: "The beneficiary cannot be you. The organiser can never receive the pot; name the person or account the bill pays." });
+      return;
+    }
+    const deadlineSec = Math.floor(new Date(deadline).getTime() / 1000);
+    setTxState({ phase: "pending", label: "Writing the bill to the contract…" });
+    const res = await createPool(signer, {
+      title: title.trim(),
+      beneficiary: beneficiary.trim(),
+      target,
+      deadline: deadlineSec,
+      claimCode,
+    });
+    if (!res.ok || res.poolId === undefined) {
+      setTxState({ phase: "done", label: "", result: res });
+      return;
+    }
+    const pool: Pool = {
+      id: String(res.poolId),
+      title: title.trim(),
+      organizer: signer.address,
+      beneficiary: beneficiary.trim(),
+      tokenId: "",
+      targetUsdc: Number(target),
+      contributedUsdc: 0,
+      raisedUsdc: 0,
+      deadline: deadlineSec,
+      status: "open",
+      claimed: false,
+      contributions: [],
+      events: [],
+    };
+    if (useMatch) {
+      setTxState({ phase: "pending", label: "Bill created. Prefunding your matching pledge…" });
+      const match = await fundMatch(signer, pool.id, matchAmount, matchThreshold, deadlineSec);
+      if (!match.ok) {
+        setCreated(pool);
+        setTxState({
+          phase: "done",
+          label: "",
+          result: { ok: false, txHash: res.txHash, error: `The bill is live (pool ${pool.id}), but the matching pledge failed: ${match.error}` },
+        });
+        return;
+      }
+      pool.matching = {
+        amountUsdc: Number(matchAmount),
+        thresholdUsdc: Number(matchThreshold),
+        unlocked: false,
+        refunded: false,
+        matcher: signer.address,
+        deadline: deadlineSec,
+      };
+      setCreated(pool);
+      setTxState({ phase: "done", label: "Bill created and matching pledge prefunded.", result: match });
+      return;
+    }
+    setCreated(pool);
+    setTxState({ phase: "done", label: "Bill created on testnet.", result: res });
   }
 
   const fieldError = (id: string, msg?: string) =>
@@ -226,7 +290,7 @@ export default function CreatePage() {
           </div>
           <p className="hint" style={{ marginTop: 8 }}>
             A matcher adds their amount only when the group reaches a
-            threshold. Good for the uncle who says “show me you are serious
+            threshold. Good for the friend who says “show me you are serious
             first”.
           </p>
         </div>
@@ -268,15 +332,33 @@ export default function CreatePage() {
           </>
         )}
 
+        <WalletPicker />
         <button type="submit" className="btn btn-primary" disabled={busy} style={{ width: "100%" }}>
           <FontAwesomeIcon icon={faPenToSquare} aria-hidden="true" />
           {busy ? "Writing the bill…" : "Create this bill on testnet"}
         </button>
         <p className="muted" style={{ marginTop: 14, fontSize: 14.5 }}>
-          You will sign with Freighter. Creating a bill never gives you
-          custody of the money that follows.
+          You sign once to create the bill. Creating it never gives you
+          custody of the money that follows. Share the pool link with
+          family, friends, or any group; anyone with it can pay a share.
         </p>
+        <TxStatus state={txState} />
       </form>
+      {created && (
+        <>
+          <div className="form-card" style={{ marginTop: 24 }}>
+            <h2 className="serif" style={{ fontSize: 26, marginBottom: 8 }}>Your bill is live</h2>
+            <p style={{ marginTop: 0 }}>
+              Pool {created.id}. Send the pool link to everyone chipping
+              in, and the claim link to the beneficiary privately.
+            </p>
+            <Link href={`/pool/${created.id}`} className="btn btn-primary">
+              Open the bill
+            </Link>
+          </div>
+          <ShareBill pool={created} claimCode={claimCode} />
+        </>
+      )}
     </div>
   );
 }

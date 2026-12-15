@@ -357,3 +357,15 @@ a:hover { color: var(--text); }
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Phase 2 functional pieces (not a redesign) */
+.tx-status { margin-top: 14px; font-size: 15px; }
+.tx-ok { color: var(--amber-text); }
+.tx-fail { color: var(--terracotta); }
+.wallet-picker { margin-bottom: 18px; }
+.wallet-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.wallet-line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0; }
+.share-card { margin-top: 24px; }
+.share-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.share-actions { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.pool-side { display: flex; flex-direction: column; gap: 24px; }

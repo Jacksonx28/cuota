@@ -21,11 +21,13 @@ export default function Landing() {
               <span className="held">Nobody holds the money.</span>
             </h1>
             <p className="hero-lede">
-              Rent is due, school fees are due, the hospital wants a deposit.
-              Cuota lets family and friends pool USDC toward one named bill,
-              held by a contract on Stellar instead of by one person&apos;s
-              account. The money can only go to the beneficiary named on the
-              bill, or back to the people who sent it.
+              Rent is due, school fees are due, the hospital wants a deposit,
+              the trip needs booking, the event levy is open. Cuota lets
+              family, friends, classmates, teammates, or any group pool USDC
+              toward one named bill, held by a contract on Stellar instead
+              of by one person&apos;s account. Anyone with the link can pay
+              their share. The money can only go to the beneficiary named
+              on the bill, or back to the people who sent it.
             </p>
             <div className="hero-actions">
               <Link href="/create" className="btn btn-primary">
@@ -65,8 +67,8 @@ export default function Landing() {
             <FontAwesomeIcon icon={faUsers} className="step-icon" aria-hidden="true" />
             <h3>Everyone pays their line</h3>
             <p>
-              Contributors send USDC to the escrow and appear on the bill by
-              name and amount. A relative can also pledge a matching amount
+              Anyone with the link sends USDC to the escrow and appears on the
+              bill by amount, straight from chain events. A friend can also pledge a matching amount
               that unlocks only when the group reaches a threshold, so early
               money pulls more money in.
             </p>
@@ -78,7 +80,7 @@ export default function Landing() {
               When the target is reached, the beneficiary claims with a code
               the organiser handed them. Claiming costs them zero XLM because
               the transaction fee is sponsored. They never need to buy crypto
-              first to receive what the family raised.
+              first to receive what the group raised.
             </p>
           </div>
         </div>
@@ -92,7 +94,7 @@ export default function Landing() {
           automatically.
         </p>
         <p>
-          That one refusal removes the oldest fight in family money: who is
+          That one refusal removes the oldest fight in group money: who is
           holding the pot, and where did it go. There is no pot holder. The
           organiser cannot redirect the money, borrow from it, or sit on it.
           Either the named bill gets paid in full, or everyone gets their
@@ -108,8 +110,8 @@ export default function Landing() {
       <section className="section" aria-labelledby="claim-heading">
         <h2 id="claim-heading">Claiming should not need a crypto lesson</h2>
         <p className="lede">
-          The beneficiary might be a landlord, a school bursar, or a hospital
-          desk. They get a link and a claim code, type the code, and the USDC
+          The beneficiary might be a landlord, a school bursar, a hospital
+          desk, a wedding vendor, or the friend who booked the trip. They get a link and a claim code, type the code, and the USDC
           lands in their Stellar account. The fee is sponsored, so their
           balance can start at zero XLM and still receive.
         </p>

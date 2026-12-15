@@ -2,8 +2,10 @@
 
 Everyone pays their share. Nobody holds the money.
 
-Cuota lets family and friends pool USDC toward one named bill: rent, school
-fees, a hospital bill, a community levy. The money sits in a Soroban escrow
+Cuota lets family, friends, classmates, teammates, or any group pool USDC
+toward one named bill: rent, school fees, a hospital bill, a trip, an event
+levy, a wedding contribution. Anyone with the pool link can view the bill
+and pay their share; there is no account system. The money sits in a Soroban escrow
 contract on Stellar, not in the organiser's account. The contract can pay
 only the beneficiary named when the bill was created. There is no admin,
 redirect, or payee-change function. If the target is missed by the deadline,
@@ -11,16 +13,17 @@ every contributor is refunded.
 
 ## Who it is for
 
-Families and groups split across cities and countries who already collect
-money over chat for one specific bill, and who need the collection to be
-trustless: contributors can see the bill fill, the organiser cannot touch
-the pot, and the beneficiary can claim without ever buying XLM.
+Any group split across cities and countries who already collect money over
+chat for one specific bill, and who need the collection to be trustless:
+contributors can see the bill fill, the organiser cannot touch the pot, and
+the beneficiary can claim without ever buying XLM.
 
 ## How it works
 
 1. The organiser creates a bill: purpose, target, deadline, immutable
    beneficiary address, and a claim code whose hash is stored on-chain.
-2. Contributors pay USDC into the escrow. A relative can prefund a
+2. Anyone with the link pays USDC into the escrow and appears on the bill
+   from real contract events. A friend can prefund a
    conditional matching tranche that unlocks only if the group raises a
    threshold amount by a date, and refunds to the matcher if it does not.
 3. When the target is met, the beneficiary claims with their account
@@ -60,6 +63,28 @@ our own testnet issuer and wrapped as a Stellar Asset Contract. It is not
 Circle USDC. The contract stores the token address per pool, so the real
 USDC SAC works unchanged.
 
+## Phase 2 rehearsal proof (2026-12-15)
+
+Full lifecycle through the app HTTP endpoints and the same invoke path the
+UI uses, fresh keys, beneficiary starting with no account. Machine-readable
+record in `prep/proof-phase2.json`, script `scripts/rehearse.mjs`.
+
+| Item | Value |
+|---|---|
+| Pool | 2, "Friends trip house deposit", target 60 |
+| Create pool | `87abc3941269c5f10a554181ef01f6bc5a48b12267e34040cbd076d44079e7a8` |
+| Contributions 25 + 15 unlocking match 20 | `a9336e3b6d42859ccfece5597393fdff0454b8ca37b86b02b899e95d162febca`, `07dd7b43eb65a968d4c09c813af3a75d6335afa7749ac876621daa41c7924565` |
+| Sponsored onboarding via HTTP (0 XLM) | `27d6732aa0f8c6a88e7d3dd88111fba68096dbfae3adbe0ef3b736aabd0ef183` |
+| Zero-XLM claim via sponsor fee-bump HTTP | `283810a9cfa78f199a95ed41378a1c30f030f5adcdf75c5636fe4e9385177af8` |
+| Missed pool refund / repeat / match refund | `555634088f0aae9f7bc19ca1d25d3c6281b2d5a0652bd7c9bf2524599c9dd801`, `9981e7d7732fca591411b53b92d561420e2abdeafc97036f42d0c6e9e236417c`, `750969d60994279d1b965a3473a5991e8548ed80de44e16e94dc824d85e52123` |
+
+Verified in that run: demo wallets funded through `/api/demo/fund`;
+organiser claim rejected in simulation and refused by the sponsor
+endpoint; wrong claim code refused by the sponsor and rejected in
+simulation; beneficiary onboarded at 0 XLM through `/api/sponsor/onboard`,
+claimed 60 through `/api/sponsor/claim`, XLM balance 0 before and after;
+missed pool refunded 5, repeat refund paid 0, match refunded 10.
+
 ## Run it
 
 Frontend (one command after install):
@@ -81,9 +106,21 @@ funded, secrets written to a gitignored local file):
 cd scripts && npm install && node prove.mjs
 ```
 
-Environment variables for the frontend are documented in `app/.env.example`
-(contract id, token id, RPC URL, site URL). No secrets are needed to read
-the chain.
+Environment variables are documented in `app/.env.example` (contract id,
+token id, RPC/Horizon URLs, site URL, plus server-only `SPONSOR_SECRET` and
+`DEMO_ISSUER_SECRET` for the sponsor and demo-funding endpoints; never
+commit real values). No secrets are needed to read the chain.
+
+Writes are bound end to end: create, contribute, prefund match, claim, and
+refund triggers sign with Freighter or a clearly labelled in-browser demo
+wallet (testnet keypair in local storage, funded with test USDC through
+`/api/demo/fund`). The beneficiary claim runs through the sponsor service:
+`/api/sponsor/onboard` creates the beneficiary account at 0 XLM with a
+sponsored trustline after checking the claim code against the on-chain
+hash, and `/api/sponsor/claim` fee-bumps the beneficiary-signed claim,
+refusing anything that is not exactly that claim. Pool pages carry share
+links, a QR code, WhatsApp-ready text, a beneficiary claim link, and
+per-pool Open Graph metadata.
 
 ## Not built yet
 
@@ -92,11 +129,7 @@ the chain.
 - Contribution credit passport (deferred).
 - Naira payout. Cuota does not pay naira today; that needs a licensed
   anchor or off-ramp partner and is not claimed anywhere in the product.
-- Frontend write paths (create, contribute, claim) validate fully and
-  report an honest not-bound state; binding them to Freighter signing and
-  a sponsor endpoint for fee-bump claims is the next step. Pool reads are
-  live from testnet RPC.
-- A real family pool with real contributors before the deadline.
+- A real pool with real contributors before the deadline.
 
 ## Originality
 

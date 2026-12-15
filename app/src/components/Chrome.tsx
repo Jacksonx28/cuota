@@ -2,61 +2,30 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faReceipt, faWallet } from "@fortawesome/free-solid-svg-icons";
 import { shortAddress } from "@/lib/cuota";
+import { useWallet } from "@/lib/wallet";
 
 export function WalletButton() {
-  const [address, setAddress] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function connect() {
-    setBusy(true);
-    setNote(null);
-    try {
-      const freighter = await import("@stellar/freighter-api");
-      const allowed = await freighter.isAllowed();
-      if (!allowed.isAllowed) {
-        const access = await freighter.requestAccess();
-        if (access.error || !access.address) {
-          setNote("Freighter did not grant access. You can still read every bill without a wallet.");
-          return;
-        }
-        setAddress(access.address);
-        return;
-      }
-      const res = await freighter.getAddress();
-      if (res.error || !res.address) {
-        setNote("Freighter is installed but no account came back. Unlock it and try again.");
-        return;
-      }
-      setAddress(res.address);
-    } catch {
-      setNote("Freighter was not found in this browser. Install the Freighter extension to contribute, or just read along.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  const { signer, note, busy, connectFreighter } = useWallet();
   return (
     <span style={{ display: "inline-flex", flexDirection: "column", gap: 4 }}>
       <button
         type="button"
         className="btn btn-quiet btn-sm"
-        onClick={connect}
+        onClick={signer ? undefined : connectFreighter}
         disabled={busy}
         aria-live="polite"
       >
         <FontAwesomeIcon icon={faWallet} aria-hidden="true" />
         {busy
           ? "Connecting…"
-          : address
-            ? shortAddress(address)
+          : signer
+            ? `${signer.mode === "demo" ? "Demo " : ""}${shortAddress(signer.address)}`
             : "Connect Freighter"}
       </button>
-      {note && (
+      {note && !signer && (
         <span role="status" style={{ fontSize: 13.5, color: "var(--text-muted)", maxWidth: 300 }}>
           {note}
         </span>

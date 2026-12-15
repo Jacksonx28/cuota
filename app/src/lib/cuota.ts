@@ -1,27 +1,33 @@
 /**
- * Cuota chain client.
+ * Cuota chain client: reads, event history, formatting, demo bill.
  *
- * Reads go to the Soroban RPC `simulateTransaction` endpoint through
- * @stellar/stellar-sdk. The contract is being built in parallel, so the
- * function names and argument shapes below are the agreed interface with
- * clearly marked TODO binding points. Nothing here invents live data:
- * when the contract id is unset or the RPC does not answer, callers get
- * an explicit failure result and the UI says so.
+ * Anyone with a pool link can view and contribute; there is no account
+ * system. Reads go to the Soroban RPC through @stellar/stellar-sdk.
+ * Nothing here invents live data: when the RPC does not answer, callers
+ * get an explicit failure result and the UI says so.
  */
 
 export const RPC_URL =
   process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org";
-export const CONTRACT_ID = process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ?? "";
-export const TOKEN_ID = process.env.NEXT_PUBLIC_TOKEN_ID ?? "";
+export const HORIZON_URL =
+  process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org";
+/** Deployed testnet contract (Phase 1 proof); env can override. */
+export const CONTRACT_ID =
+  process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
+  "CDWXQ67K5DTYFEZBX67Z6GQJW7YAX7TGIFFIVLSQWSWSOWU34AQLGTHE";
+/** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
+export const TOKEN_ID =
+  process.env.NEXT_PUBLIC_TOKEN_ID ??
+  "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK";
 export const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 export const EXPLORER_TX = "https://stellar.expert/explorer/testnet/tx";
 export const EXPLORER_ACCOUNT =
   "https://stellar.expert/explorer/testnet/account";
+export const DECIMALS = 10_000_000n;
 
 export type PoolStatus = "open" | "funded" | "paid" | "refunded" | "expired";
 
 export interface Contribution {
-  /** Display name if the contributor shared one, else a shortened address. */
   label: string;
   address: string;
   /** USDC amount in whole units, e.g. 25.5 */
@@ -30,27 +36,52 @@ export interface Contribution {
   at?: string;
 }
 
+export interface PoolEvent {
+  kind:
+    | "create"
+    | "contribute"
+    | "match_funded"
+    | "match_unlock"
+    | "match_refund"
+    | "claim"
+    | "refund";
+  address?: string;
+  amountUsdc?: number;
+  txHash: string;
+  at: string;
+}
+
 export interface Pool {
   id: string;
   title: string;
+  organizer: string;
   beneficiary: string;
   beneficiaryLabel?: string;
+  tokenId: string;
   targetUsdc: number;
+  /** Non-match contributions only. */
+  contributedUsdc: number;
+  /** Contributions plus unlocked match: what counts toward the target. */
   raisedUsdc: number;
   /** Unix seconds. */
   deadline: number;
   status: PoolStatus;
+  claimed: boolean;
   contributions: Contribution[];
+  events: PoolEvent[];
   matching?: {
-    /** USDC pledged by the matcher. */
     amountUsdc: number;
-    /** Raised amount at which the match unlocks. */
     thresholdUsdc: number;
     unlocked: boolean;
+    refunded: boolean;
+    matcher: string;
     matcherLabel?: string;
+    /** Unix seconds. */
+    deadline: number;
   };
-  /** Settlement transaction hash once paid or refunded. */
   settlementTx?: string;
+  /** Unix seconds, from chain. Used to window event scans. */
+  createdAt?: number;
   isDemo?: boolean;
 }
 
@@ -62,22 +93,49 @@ export type PoolResult =
       detail: string;
     };
 
-/**
- * TODO(binding): confirm against the deployed contract interface.
- * Expected read: `get_pool(pool_id: u64) -> Pool` where Pool carries
- * title, beneficiary, target, raised, deadline, status, matching terms.
- * Contributions are expected from `get_contributions(pool_id)` or from
- * contract events; the mapping below tolerates both shapes.
- */
-export async function fetchPool(id: string): Promise<PoolResult> {
-  if (!CONTRACT_ID) {
-    return {
-      ok: false,
-      reason: "not-configured",
-      detail:
-        "No contract id is configured yet, so there is nothing to read from the chain. Set NEXT_PUBLIC_CUOTA_CONTRACT_ID after the testnet deploy.",
-    };
+/** Contract error codes (contracts/cuota/src/lib.rs) in plain words. */
+export const CONTRACT_ERRORS: Record<number, string> = {
+  1: "No bill with this id exists on the contract.",
+  2: "The target must be above zero.",
+  3: "The deadline must be in the future.",
+  4: "The beneficiary cannot be the organiser. The organiser can never receive the pot.",
+  5: "The claim code hash was empty. Generate a fresh claim code.",
+  6: "The amount must be above zero.",
+  7: "The deadline has passed, so this bill no longer accepts contributions.",
+  8: "This bill has already been claimed. The claim code is single-use.",
+  9: "The target has not been reached yet, so the bill cannot be claimed.",
+  10: "Only the named beneficiary can claim this bill. Not the organiser, not anyone else.",
+  11: "That claim code does not match this bill. Check it and try again.",
+  12: "Refunds are not available for this bill right now.",
+  13: "This bill already has a matching pledge.",
+  14: "The matching terms are not valid. Check the amount, threshold, and match deadline.",
+  15: "That amount is too large for the contract to add up safely.",
+};
+
+export function plainChainError(raw: string): string {
+  const m = raw.match(/Error\(Contract, #(\d+)\)/);
+  if (m) {
+    const text = CONTRACT_ERRORS[Number(m[1])];
+    if (text) return text;
   }
+  if (/insufficient balance|underfunded|balance is not sufficient/i.test(raw))
+    return "That account does not hold enough test USDC for this. Fund the demo wallet or lower the amount.";
+  if (/trustline/i.test(raw))
+    return "That account has no trustline for the test USDC token yet.";
+  if (/tx_bad_seq|bad sequence/i.test(raw))
+    return "The account sequence moved under us. Try again once.";
+  if (/tx_insufficient_fee|insufficient fee/i.test(raw))
+    return "The network fee was too low this time. Try again.";
+  return raw.length > 220 ? `${raw.slice(0, 220)}…` : raw;
+}
+
+type Sdk = typeof import("@stellar/stellar-sdk");
+
+async function sdk(): Promise<Sdk> {
+  return import("@stellar/stellar-sdk");
+}
+
+export async function fetchPool(id: string): Promise<PoolResult> {
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId < 0) {
     return {
@@ -87,26 +145,24 @@ export async function fetchPool(id: string): Promise<PoolResult> {
     };
   }
   try {
-    const sdk = await import("@stellar/stellar-sdk");
-    const server = new sdk.rpc.Server(RPC_URL);
-    const contract = new sdk.Contract(CONTRACT_ID);
-    // Read-only simulation needs a source account; the contract account
-    // itself works as a stand-in because nothing is signed or submitted.
-    const source = new sdk.Account(
+    const S = await sdk();
+    const server = new S.rpc.Server(RPC_URL);
+    const contract = new S.Contract(CONTRACT_ID);
+    const source = new S.Account(
       "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
       "0",
     );
-    const tx = new sdk.TransactionBuilder(source, {
+    const tx = new S.TransactionBuilder(source, {
       fee: "100",
       networkPassphrase: NETWORK_PASSPHRASE,
     })
       .addOperation(
-        contract.call("get_pool", sdk.nativeToScVal(numericId, { type: "u64" })),
+        contract.call("get_pool", S.nativeToScVal(numericId, { type: "u64" })),
       )
       .setTimeout(30)
       .build();
     const sim = await server.simulateTransaction(tx);
-    if (sdk.rpc.Api.isSimulationError(sim) || !sim.result) {
+    if (S.rpc.Api.isSimulationError(sim) || !sim.result) {
       return {
         ok: false,
         reason: "not-found",
@@ -114,8 +170,31 @@ export async function fetchPool(id: string): Promise<PoolResult> {
           "The contract answered, but it has no pool with this id. Check the link you were sent.",
       };
     }
-    const raw = sdk.scValToNative(sim.result.retval) as Record<string, unknown>;
-    return { ok: true, pool: mapPool(id, raw) };
+    const raw = S.scValToNative(sim.result.retval) as Record<string, unknown>;
+    const pool = mapPool(id, raw);
+    const events = await fetchPoolEvents(numericId, pool.createdAt).catch(() => []);
+    pool.events = events;
+    pool.contributions = events
+      .filter((e) => e.kind === "contribute" && e.address)
+      .map((e) => ({
+        label: shortAddress(e.address as string),
+        address: e.address as string,
+        amount: e.amountUsdc ?? 0,
+        txHash: e.txHash,
+        at: formatWhen(e.at),
+      }));
+    const claim = events.find((e) => e.kind === "claim");
+    if (claim) pool.settlementTx = claim.txHash;
+    if (
+      pool.status === "expired" &&
+      events.some((e) => e.kind === "refund") &&
+      pool.contributions.length > 0 &&
+      refundedAddresses(events).size >=
+        new Set(pool.contributions.map((c) => c.address)).size
+    ) {
+      pool.status = "refunded";
+    }
+    return { ok: true, pool };
   } catch {
     return {
       ok: false,
@@ -126,7 +205,66 @@ export async function fetchPool(id: string): Promise<PoolResult> {
   }
 }
 
-/** Field names follow the deployed contract Pool struct (prep/contract-notes.md). */
+export function refundedAddresses(events: PoolEvent[]): Set<string> {
+  return new Set(
+    events.filter((e) => e.kind === "refund" && e.address).map((e) => e.address as string),
+  );
+}
+
+/**
+ * Contributor and settlement history from real contract events.
+ * Soroban RPC retains a rolling window of ledgers; we scan the widest
+ * window the RPC accepts and page through with cursors.
+ */
+export async function fetchPoolEvents(
+  poolId: number,
+  createdAt?: number,
+): Promise<PoolEvent[]> {
+  const S = await sdk();
+  const server = new S.rpc.Server(RPC_URL);
+  const latest = await server.getLatestLedger();
+  // Each getEvents page scans only a few thousand ledgers, so start near
+  // the pool's creation ledger (estimated from created_at, ~5.5s/ledger)
+  // instead of scanning the whole retention window.
+  const ageLedgers = createdAt
+    ? Math.ceil((Date.now() / 1000 - createdAt) / 5.5) + 2_000
+    : 20_000;
+  const startLedger = Math.max(1, latest.sequence - Math.min(ageLedgers, 200_000));
+  // Wildcard first topic: every Cuota event carries (kind, pool_id), and
+  // the RPC allows at most 5 topic filters, so match on pool_id alone.
+  const topics = [["*", S.nativeToScVal(poolId, { type: "u64" }).toXDR("base64")]];
+  const out: PoolEvent[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 60; page++) {
+    const res = await server.getEvents({
+      startLedger: cursor ? undefined : startLedger,
+      cursor,
+      filters: [{ type: "contract", contractIds: [CONTRACT_ID], topics }],
+      limit: 200,
+    });
+    for (const ev of res.events) {
+      const kind = String(S.scValToNative(ev.topic[0])) as PoolEvent["kind"];
+      const value = S.scValToNative(ev.value) as unknown[];
+      const first = Array.isArray(value) ? value[0] : undefined;
+      const second = Array.isArray(value) ? value[1] : undefined;
+      out.push({
+        kind,
+        address: typeof first === "string" ? first : undefined,
+        amountUsdc:
+          typeof second === "bigint" ? Number(second) / 10_000_000 : undefined,
+        txHash: ev.txHash,
+        at: ev.ledgerClosedAt,
+      });
+    }
+    if (!res.cursor || res.cursor === cursor) break;
+    cursor = res.cursor;
+    // Past the newest event for this pool, further pages are empty.
+    if (out.length > 0 && res.events.length === 0) break;
+  }
+  return out;
+}
+
+/** Field names follow the deployed contract Pool struct. */
 function mapPool(id: string, raw: Record<string, unknown>): Pool {
   const num = (v: unknown) =>
     typeof v === "bigint" ? Number(v) / 10_000_000 : Number(v ?? 0);
@@ -137,59 +275,42 @@ function mapPool(id: string, raw: Record<string, unknown>): Pool {
   const raised = contributed + (matchUnlocked ? matchAmount : 0);
   const target = num(raw.target);
   const deadline = Number(raw.deadline ?? 0);
-  const status: PoolStatus =
-    raw.claimed === true
-      ? "paid"
-      : raised >= target && target > 0
-        ? "funded"
-        : deadline > 0 && deadline < Math.floor(Date.now() / 1000)
-          ? "expired"
-          : "open";
+  const claimed = raw.claimed === true;
+  const status: PoolStatus = claimed
+    ? "paid"
+    : raised >= target && target > 0
+      ? "funded"
+      : deadline > 0 && deadline < Math.floor(Date.now() / 1000)
+        ? "expired"
+        : "open";
+  const matcher = typeof raw.matcher === "string" ? raw.matcher : undefined;
   return {
     id,
     title: String(raw.name ?? "Untitled bill"),
+    organizer: String(raw.organizer ?? ""),
     beneficiary: String(raw.beneficiary ?? ""),
+    tokenId: String(raw.token ?? TOKEN_ID),
     targetUsdc: target,
+    contributedUsdc: contributed,
     raisedUsdc: raised,
     deadline,
     status,
+    claimed,
+    createdAt: Number(raw.created_at ?? 0) || undefined,
     contributions: [],
+    events: [],
     matching:
-      matchAmount > 0
+      matcher && (matchAmount > 0 || matchUnlocked || raw.match_refunded === true)
         ? {
             amountUsdc: matchAmount,
             thresholdUsdc: matchThreshold,
             unlocked: matchUnlocked,
+            refunded: raw.match_refunded === true,
+            matcher,
+            matcherLabel: shortAddress(matcher),
+            deadline: Number(raw.match_deadline ?? 0),
           }
         : undefined,
-  };
-}
-
-/**
- * Write paths. Each returns a plain result instead of throwing so forms
- * can show the error next to the button.
- *
- * TODO(binding): `create_pool`, `contribute`, `claim` argument order and
- * the claim-code hash scheme must match the deployed contract. Claim is
- * expected to be submitted as a fee-bump / sponsored transaction so the
- * beneficiary needs zero XLM; that sponsorship service is not wired yet.
- */
-export interface WriteResult {
-  ok: boolean;
-  txHash?: string;
-  error?: string;
-}
-
-export async function writeNotReady(action: string): Promise<WriteResult> {
-  if (!CONTRACT_ID) {
-    return {
-      ok: false,
-      error: `The contract is not deployed to testnet yet, so ${action} cannot be sent. This form is ready to bind once NEXT_PUBLIC_CUOTA_CONTRACT_ID is set.`,
-    };
-  }
-  return {
-    ok: false,
-    error: `Wallet signing for ${action} is not bound yet. Connect Freighter and try again after the contract binding lands.`,
   };
 }
 
@@ -210,6 +331,16 @@ export function shortHash(h: string): string {
   return h.length > 16 ? `${h.slice(0, 8)}…${h.slice(-6)}` : h;
 }
 
+export function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-GB", {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function generateClaimCode(): string {
   const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   const bytes = new Uint8Array(12);
@@ -218,28 +349,48 @@ export function generateClaimCode(): string {
   return `${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}-${chars.slice(8).join("")}`;
 }
 
+/** Whole USDC (as typed) to 7-decimal base units, exact via string math. */
+export function toBaseUnits(amount: string): bigint {
+  const [whole, frac = ""] = amount.trim().split(".");
+  const padded = (frac + "0000000").slice(0, 7);
+  return BigInt(whole || "0") * DECIMALS + BigInt(padded || "0");
+}
+
+export function shareText(pool: Pool, url: string): string {
+  const left = Math.max(0, pool.targetUsdc - pool.raisedUsdc);
+  return [
+    `Cuota bill: ${pool.title}`,
+    `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected, ${fmtUsdc(left)} to go.`,
+    `Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed everyone is refunded.`,
+    url,
+  ].join("\n");
+}
+
 /* ---------- demo bill (sample data, always labelled) ---------- */
 
-/**
- * Sample data for design review only. Every surface that renders this
- * carries a visible "Demo bill, sample data" badge. It is never mixed
- * with chain reads.
- */
 export const DEMO_POOL: Pool = {
   id: "demo",
   title: "Mama's hospital bill, Ward 4",
+  organizer: "GDEMOORGANISER7X4K2M9QWERTYUIOPASDFGHJKLZXCVBNM1234567",
   beneficiary: "GBDEMO7X4K2M9QWERTYUIOPASDFGHJKLZXCVBNM1234567890ABCDE",
   beneficiaryLabel: "St. Nicholas Hospital account",
+  tokenId: TOKEN_ID,
   targetUsdc: 600,
+  contributedUsdc: 265,
   raisedUsdc: 415,
   deadline: Math.floor(Date.now() / 1000) + 3 * 24 * 3600 + 7 * 3600,
   status: "open",
+  claimed: false,
   isDemo: true,
+  events: [],
   matching: {
     amountUsdc: 150,
     thresholdUsdc: 400,
     unlocked: true,
+    refunded: false,
+    matcher: "GDEMOMATCHER7X4K2M9QWERTYUIOPASDFGHJKLZXCVBNM123456789",
     matcherLabel: "Uncle Bayo",
+    deadline: Math.floor(Date.now() / 1000) + 2 * 24 * 3600,
   },
   contributions: [
     { label: "Adaeze", address: "GADA", amount: 120, at: "Mon 9:12" },
@@ -253,6 +404,8 @@ export const DEMO_POOL: Pool = {
 
 export const DEMO_PAID_POOL: Pool = {
   ...DEMO_POOL,
+  contributedUsdc: 450,
   raisedUsdc: 600,
   status: "paid",
+  claimed: true,
 };

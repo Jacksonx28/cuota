@@ -1,0 +1,348 @@
+"use client";
+
+/**
+ * Cuota write paths: build, simulate, sign auth entries, sign, submit,
+ * poll. Every result carries the real tx hash or a plain-words failure.
+ * Nothing reports success without a SUCCESS status from the RPC, except
+ * the fee-bump claim where the sponsor endpoint returns the hash after
+ * Horizon accepts it.
+ */
+
+import {
+  CONTRACT_ID,
+  NETWORK_PASSPHRASE,
+  RPC_URL,
+  TOKEN_ID,
+  plainChainError,
+  toBaseUnits,
+} from "@/lib/cuota";
+import type { Signer } from "@/lib/wallet";
+
+export interface WriteResult {
+  ok: boolean;
+  txHash?: string;
+  returnValue?: unknown;
+  error?: string;
+}
+
+type Sdk = typeof import("@stellar/stellar-sdk");
+type ScVal = ReturnType<Sdk["nativeToScVal"]>;
+
+async function buildInvoke(
+  signer: Signer,
+  method: string,
+  args: ScVal[],
+): Promise<{ S: Sdk; assembledXdr: string; simReturn: unknown }> {
+  const S = await import("@stellar/stellar-sdk");
+  const server = new S.rpc.Server(RPC_URL);
+  const account = await server.getAccount(signer.address);
+  const contract = new S.Contract(CONTRACT_ID);
+  const tx = new S.TransactionBuilder(account, {
+    fee: "1000000",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(contract.call(method, ...args))
+    .setTimeout(180)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) {
+    throw new Error(plainChainError(sim.error));
+  }
+  const assembled = S.rpc.assembleTransaction(tx, sim).build();
+  // Sign any address-credential auth entries belonging to this signer
+  // (token transfer sub-invocations). Source-account entries are covered
+  // by the transaction signature.
+  for (const op of assembled.operations) {
+    if (!("auth" in op) || !op.auth) continue;
+    for (let i = 0; i < op.auth.length; i++) {
+      const entry = op.auth[i];
+      const cred = entry.credentials();
+      if (cred.switch().name !== "sorobanCredentialsAddress") continue;
+      const addr = S.Address.fromScAddress(cred.address().address()).toString();
+      if (addr !== signer.address) continue;
+      const signedXdr = await signer.signAuthEntry(entry.toXDR("base64"));
+      op.auth[i] = S.xdr.SorobanAuthorizationEntry.fromXDR(signedXdr, "base64");
+    }
+  }
+  return {
+    S,
+    assembledXdr: assembled.toXDR(),
+    simReturn: sim.result ? S.scValToNative(sim.result.retval) : undefined,
+  };
+}
+
+async function submitAndPoll(S: Sdk, signedXdr: string): Promise<WriteResult> {
+  const server = new S.rpc.Server(RPC_URL);
+  const tx = S.TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE);
+  const sent = await server.sendTransaction(tx);
+  if (sent.status === "ERROR") {
+    return {
+      ok: false,
+      error: plainChainError(
+        `Transaction rejected by the network: ${JSON.stringify(sent.errorResult ?? sent.status)}`,
+      ),
+    };
+  }
+  for (let i = 0; i < 40; i++) {
+    const got = await server.getTransaction(sent.hash);
+    if (got.status === "SUCCESS") {
+      return {
+        ok: true,
+        txHash: sent.hash,
+        returnValue: got.returnValue ? S.scValToNative(got.returnValue) : undefined,
+      };
+    }
+    if (got.status === "FAILED") {
+      return {
+        ok: false,
+        txHash: sent.hash,
+        error: "The transaction landed but failed on-chain. Open it on the explorer to see why.",
+      };
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return {
+    ok: false,
+    txHash: sent.hash,
+    error: "Still waiting for the network to confirm. Check the transaction on the explorer before retrying.",
+  };
+}
+
+async function invoke(
+  signer: Signer,
+  method: string,
+  args: ScVal[],
+): Promise<WriteResult> {
+  try {
+    const { S, assembledXdr } = await buildInvoke(signer, method, args);
+    const signedXdr = await signer.signTx(assembledXdr);
+    return await submitAndPoll(S, signedXdr);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+async function sha256Bytes(text: string): Promise<Uint8Array> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return new Uint8Array(digest);
+}
+
+export async function createPool(
+  signer: Signer,
+  input: { title: string; beneficiary: string; target: string; deadline: number; claimCode: string },
+): Promise<WriteResult & { poolId?: number }> {
+  const S = await import("@stellar/stellar-sdk");
+  const hash = await sha256Bytes(input.claimCode);
+  const res = await invoke(signer, "create_pool", [
+    new S.Address(signer.address).toScVal(),
+    new S.Address(input.beneficiary).toScVal(),
+    new S.Address(TOKEN_ID).toScVal(),
+    S.nativeToScVal(input.title, { type: "string" }),
+    S.nativeToScVal(toBaseUnits(input.target), { type: "i128" }),
+    S.nativeToScVal(BigInt(input.deadline), { type: "u64" }),
+    S.nativeToScVal(Buffer.from(hash), { type: "bytes" }),
+  ]);
+  return {
+    ...res,
+    poolId:
+      res.returnValue !== undefined ? Number(res.returnValue as bigint) : undefined,
+  };
+}
+
+export async function contribute(
+  signer: Signer,
+  poolId: string,
+  amount: string,
+): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "contribute", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+    S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
+  ]);
+}
+
+export async function fundMatch(
+  signer: Signer,
+  poolId: string,
+  amount: string,
+  threshold: string,
+  matchDeadline: number,
+): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "fund_match", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+    S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
+    S.nativeToScVal(toBaseUnits(threshold), { type: "i128" }),
+    S.nativeToScVal(BigInt(matchDeadline), { type: "u64" }),
+  ]);
+}
+
+export async function refundContributor(
+  signer: Signer,
+  poolId: string,
+  contributor: string,
+): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "refund", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(contributor).toScVal(),
+  ]);
+}
+
+export async function refundMatch(signer: Signer, poolId: string): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "match_refund", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+  ]);
+}
+
+/**
+ * Claim through the sponsor endpoint: beneficiary signs the inner claim
+ * (zero XLM needed), sponsor wraps it in a fee-bump and submits.
+ * Simulation runs first, so wrong code / wrong account / target not met
+ * fail here in plain words before anything is sent.
+ */
+export async function claimViaSponsor(
+  signer: Signer,
+  poolId: string,
+  claimCode: string,
+): Promise<WriteResult> {
+  try {
+    const S = await import("@stellar/stellar-sdk");
+    const { assembledXdr } = await buildInvoke(signer, "claim", [
+      S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+      new S.Address(signer.address).toScVal(),
+      S.nativeToScVal(Buffer.from(claimCode, "utf8"), { type: "bytes" }),
+    ]);
+    const signedInnerXdr = await signer.signTx(assembledXdr);
+    const res = await fetch("/api/sponsor/claim", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ poolId: Number(poolId), claimCode, signedInnerXdr }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      txHash?: string;
+      error?: string;
+    };
+    if (!res.ok || !body.ok) {
+      return { ok: false, error: body.error ?? "The sponsor refused this claim." };
+    }
+    return { ok: true, txHash: body.txHash };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Ask the sponsor to create the beneficiary account at 0 XLM with a
+ * sponsored test-USDC trustline. Beneficiary signs the sponsorship
+ * sandwich; sponsor co-signs and submits after checking the claim code.
+ */
+export async function onboardViaSponsor(
+  signer: Signer,
+  poolId: string,
+  claimCode: string,
+  assetIssuer: string,
+): Promise<WriteResult> {
+  try {
+    const S = await import("@stellar/stellar-sdk");
+    const status = await fetch(
+      `/api/sponsor/onboard?poolId=${encodeURIComponent(poolId)}`,
+    ).then((r) => r.json().catch(() => ({})));
+    const sponsorAddress = (status as { sponsorAddress?: string }).sponsorAddress;
+    if (!sponsorAddress) return { ok: false, error: "The sponsor service is not configured." };
+    const horizon = new S.Horizon.Server(
+      process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+    );
+    const sponsorAccount = await horizon.loadAccount(sponsorAddress);
+    const asset = new S.Asset("USDC", assetIssuer);
+    const tx = new S.TransactionBuilder(sponsorAccount, {
+      fee: "10000",
+      networkPassphrase: NETWORK_PASSPHRASE,
+    })
+      .addOperation(
+        S.Operation.beginSponsoringFutureReserves({ sponsoredId: signer.address }),
+      )
+      .addOperation(
+        S.Operation.createAccount({ destination: signer.address, startingBalance: "0" }),
+      )
+      .addOperation(S.Operation.changeTrust({ asset, source: signer.address }))
+      .addOperation(S.Operation.endSponsoringFutureReserves({ source: signer.address }))
+      .setTimeout(180)
+      .build();
+    const signedXdr = await signer.signTx(tx.toXDR());
+    const res = await fetch("/api/sponsor/onboard", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ poolId: Number(poolId), claimCode, signedXdr }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      txHash?: string;
+      error?: string;
+      alreadyOnboarded?: boolean;
+    };
+    if (!res.ok || !body.ok) {
+      return { ok: false, error: body.error ?? "The sponsor refused onboarding." };
+    }
+    return { ok: true, txHash: body.txHash };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Demo wallet funding: friendbot XLM, trustline, test USDC from issuer. */
+export async function fundDemoWallet(signer: Signer): Promise<WriteResult> {
+  try {
+    const res = await fetch("/api/demo/fund", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: signer.address }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      assetIssuer?: string;
+      needsTrustline?: boolean;
+    };
+    if (!body.ok) return { ok: false, error: body.error ?? "Demo funding failed." };
+    if (body.needsTrustline && body.assetIssuer) {
+      const S = await import("@stellar/stellar-sdk");
+      const horizon = new S.Horizon.Server(
+        process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+      );
+      const account = await horizon.loadAccount(signer.address);
+      const tx = new S.TransactionBuilder(account, {
+        fee: "10000",
+        networkPassphrase: NETWORK_PASSPHRASE,
+      })
+        .addOperation(
+          S.Operation.changeTrust({ asset: new S.Asset("USDC", body.assetIssuer) }),
+        )
+        .setTimeout(180)
+        .build();
+      const signed = await signer.signTx(tx.toXDR());
+      await horizon.submitTransaction(
+        S.TransactionBuilder.fromXDR(signed, NETWORK_PASSPHRASE),
+      );
+      const again = await fetch("/api/demo/fund", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address: signer.address }),
+      });
+      const body2 = (await again.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        txHash?: string;
+      };
+      if (!body2.ok) return { ok: false, error: body2.error ?? "Demo funding failed." };
+      return { ok: true, txHash: body2.txHash };
+    }
+    return { ok: true, txHash: (body as { txHash?: string }).txHash };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}

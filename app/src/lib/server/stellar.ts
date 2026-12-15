@@ -1,0 +1,95 @@
+/**
+ * Server-only Stellar helpers for the sponsor and demo-funding endpoints.
+ * Keys come from environment variables only and never leave the server:
+ * - SPONSOR_SECRET: pays fees (fee-bump) and sponsors beneficiary reserves.
+ * - DEMO_ISSUER_SECRET: issuer of the test USDC-like asset (testnet only).
+ */
+
+import { createHash } from "node:crypto";
+import * as S from "@stellar/stellar-sdk";
+import { CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL } from "@/lib/cuota";
+
+export const rpc = new S.rpc.Server(RPC_URL);
+export const horizon = new S.Horizon.Server(HORIZON_URL);
+
+export function sponsorKeypair(): S.Keypair | null {
+  const secret = process.env.SPONSOR_SECRET;
+  return secret ? S.Keypair.fromSecret(secret) : null;
+}
+
+export function issuerKeypair(): S.Keypair | null {
+  const secret = process.env.DEMO_ISSUER_SECRET;
+  return secret ? S.Keypair.fromSecret(secret) : null;
+}
+
+export function testAsset(): S.Asset | null {
+  const issuer = issuerKeypair();
+  return issuer ? new S.Asset("USDC", issuer.publicKey()) : null;
+}
+
+export interface RawPool {
+  organizer: string;
+  beneficiary: string;
+  claimHashHex: string;
+  target: bigint;
+  totalContributed: bigint;
+  claimed: boolean;
+}
+
+export async function readPool(poolId: number): Promise<RawPool | null> {
+  const contract = new S.Contract(CONTRACT_ID);
+  const source = new S.Account(
+    "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+    "0",
+  );
+  const tx = new S.TransactionBuilder(source, {
+    fee: "100",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(contract.call("get_pool", S.nativeToScVal(poolId, { type: "u64" })))
+    .setTimeout(30)
+    .build();
+  const sim = await rpc.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim) || !sim.result) return null;
+  const raw = S.scValToNative(sim.result.retval) as Record<string, unknown>;
+  const hash = raw.claim_hash;
+  return {
+    organizer: String(raw.organizer ?? ""),
+    beneficiary: String(raw.beneficiary ?? ""),
+    claimHashHex: Buffer.isBuffer(hash)
+      ? hash.toString("hex")
+      : Buffer.from(hash as Uint8Array).toString("hex"),
+    target: BigInt(raw.target as bigint),
+    totalContributed: BigInt(raw.total_contributed as bigint),
+    claimed: raw.claimed === true,
+  };
+}
+
+export function claimCodeMatches(pool: RawPool, claimCode: string): boolean {
+  const digest = createHash("sha256").update(claimCode, "utf8").digest("hex");
+  return digest === pool.claimHashHex;
+}
+
+/** In-memory rate limit, per route + caller. Resets on server restart. */
+const buckets = new Map<string, number[]>();
+export function rateLimited(key: string, limit: number, windowMs = 60_000): boolean {
+  const now = Date.now();
+  const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (hits.length >= limit) {
+    buckets.set(key, hits);
+    return true;
+  }
+  hits.push(now);
+  buckets.set(key, hits);
+  return false;
+}
+
+export function callerKey(req: Request, route: string): string {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  return `${route}:${ip}`;
+}
+
+export function jsonError(error: string, status: number): Response {
+  return Response.json({ ok: false, error }, { status });
+}

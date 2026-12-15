@@ -1,0 +1,56 @@
+{
+  "network": "testnet",
+  "phase": 2,
+  "startedAt": "2026-12-15T20:40:55.230Z",
+  "contractId": "CDWXQ67K5DTYFEZBX67Z6GQJW7YAX7TGIFFIVLSQWSWSOWU34AQLGTHE",
+  "tokenId": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+  "txs": {
+    "demo_fund_organizer": "0b75f6c11e77b48a5f60fe24a14e8b9c4cff01299f2f1f26c72107caf12e1c4c",
+    "demo_fund_contributor": "efeecf7a6086fb49acd3d3fdc7b14b618301896d318e521e05c89ff112735293",
+    "demo_fund_contributor2": "4bc0f4ad4c56d9c4edeb8fd4a783190d3a2405c93eefcde0ba89336f1aec2f0b",
+    "demo_fund_matcher": "615f2152280166065220139df8d1c5a66e3cb9ee7c34f16b0391c0fc35fa836a",
+    "create_pool": "87abc3941269c5f10a554181ef01f6bc5a48b12267e34040cbd076d44079e7a8",
+    "fund_match": "a5aca764ccfa61acc030ad35a627ab89c01bc182a5ae96020fa2637e9528d2b8",
+    "contribute_1": "a9336e3b6d42859ccfece5597393fdff0454b8ca37b86b02b899e95d162febca",
+    "contribute_2_unlocks_match": "07dd7b43eb65a968d4c09c813af3a75d6335afa7749ac876621daa41c7924565",
+    "sponsored_onboarding_http": "27d6732aa0f8c6a88e7d3dd88111fba68096dbfae3adbe0ef3b736aabd0ef183",
+    "claim_fee_bump_http": "283810a9cfa78f199a95ed41378a1c30f030f5adcdf75c5636fe4e9385177af8",
+    "create_pool_missed": "51cf5cfca836731d87de1cc19fe6e95a0cb997514abf935e4558e0003da61682",
+    "fund_match_missed": "65bbf5bac12e1a0a7491aad744b2bcb9ad440139d8f8c68cb61906f72e913b95",
+    "contribute_missed": "a731697778f8ff3afe0437e449c29dbbf8b9d2fa5ef69ac161c52c3a864e469d",
+    "refund": "555634088f0aae9f7bc19ca1d25d3c6281b2d5a0652bd7c9bf2524599c9dd801",
+    "refund_repeat_idempotent": "9981e7d7732fca591411b53b92d561420e2abdeafc97036f42d0c6e9e236417c",
+    "match_refund": "750969d60994279d1b965a3473a5991e8548ed80de44e16e94dc824d85e52123"
+  },
+  "checks": {
+    "demoFundingViaHttp": true,
+    "organizerClaimSimulationRejected": true,
+    "organizerClaimSponsorRefused": true,
+    "organizerClaimSponsorMessage": "Refused: only the named beneficiary can claim this bill. Not the organiser, not anyone else.",
+    "wrongCodeSponsorRefused": true,
+    "wrongCodeSimulationRejected": true
+  },
+  "accounts": {
+    "organizer": "GBASESB2EH44TZTYYSFTA5JJEGCO4ER52DJD4LS5AB3IWX2EQQ7AOB6S",
+    "contributor": "GDVUGPNE27E5SB3YGEFTVK3W5TTWLD5IUVN2KGV3KHOKU5HKCKTAMYBX",
+    "contributor2": "GD2LHBO54V4LWZY2SUQXDPVUCAGEPB2JRVUDA3M3HDTQ3BK4QCXRTYVA",
+    "matcher": "GDUSF4XLIDSNEISSHRF4HWSQEW46HP2PTSSBEWHOTVPIZHTOKQ3Y24TQ",
+    "beneficiary": "GDWUAWBJZEZNTLVBTK2VGQQ4OKBYBEQDMWXOCSWFM77UF6Z7QZGTSV7Z"
+  },
+  "poolId": 2,
+  "beneficiaryBefore": {
+    "xlm": "0.0000000",
+    "numSponsored": 3
+  },
+  "beneficiaryTokenBefore": "0",
+  "beneficiaryTokenAfter": "600000000",
+  "beneficiaryAfter": {
+    "xlm": "0.0000000"
+  },
+  "missedPoolId": 3,
+  "refundAmount": "50000000",
+  "refundRepeatAmount": "0",
+  "matchRefundAmount": "100000000",
+  "contributorRefundDelta": "50000000",
+  "finishedAt": "2026-12-15T20:44:54.622Z"
+}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Header, Footer } from "@/components/Chrome";
+import { WalletProvider } from "@/lib/wallet";
 /* Self-hosted via Fontsource (no Google Fonts request at build or run
    time). Newsreader: a newspaper serif with real optical sizes, chosen
    because a bill is a printed document. Schibsted Grotesk: plain-spoken
@@ -13,7 +14,7 @@ import "./globals.css";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const title = "Cuota: everyone pays their share, nobody holds the money";
 const description =
-  "Family and friends pool USDC toward one named bill. A Soroban escrow on Stellar releases it only to the named beneficiary, or refunds everyone if the target is missed.";
+  "Family, friends, or any group with the link pool USDC toward one named bill. A Soroban escrow on Stellar releases it only to the named beneficiary, or refunds everyone if the target is missed.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -50,9 +51,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Header />
-        <main>{children}</main>
-        <Footer />
+        <WalletProvider>
+          <Header />
+          <main>{children}</main>
+          <Footer />
+        </WalletProvider>
       </body>
     </html>
   );

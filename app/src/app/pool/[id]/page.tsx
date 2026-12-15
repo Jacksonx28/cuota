@@ -1,12 +1,41 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlugCircleXmark, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 import { Bill } from "@/components/Bill";
 import { Countdown } from "@/components/Countdown";
 import { ContributeForm } from "@/components/ContributeForm";
-import { DEMO_POOL, fetchPool } from "@/lib/cuota";
+import { PoolActions } from "@/components/PoolActions";
+import { ShareBill } from "@/components/ShareBill";
+import { DEMO_POOL, fetchPool, fmtUsdc } from "@/lib/cuota";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  if (id === "demo") {
+    return {
+      title: "Demo bill: Mama's hospital bill, Ward 4 | Cuota",
+      description:
+        "Sample Cuota bill. Anyone with the link can pay their share; the organiser cannot touch the money.",
+    };
+  }
+  const result = await fetchPool(id);
+  if (!result.ok) return { title: "Cuota bill" };
+  const pool = result.pool;
+  const title = `${pool.title} | Cuota`;
+  const description = `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed everyone is refunded.`;
+  return {
+    title,
+    description,
+    openGraph: { type: "website", siteName: "Cuota", title, description },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 export default async function PoolPage({
   params,
@@ -25,7 +54,10 @@ export default async function PoolPage({
             </p>
             <Bill pool={DEMO_POOL} />
           </div>
-          <ContributeForm pool={DEMO_POOL} />
+          <div className="pool-side">
+            <ContributeForm pool={DEMO_POOL} />
+            <ShareBill pool={DEMO_POOL} />
+          </div>
         </div>
       </div>
     );
@@ -78,7 +110,11 @@ export default async function PoolPage({
           </p>
           <Bill pool={pool} />
         </div>
-        <ContributeForm pool={pool} />
+        <div className="pool-side">
+          <ContributeForm pool={pool} />
+          <PoolActions pool={pool} />
+          <ShareBill pool={pool} />
+        </div>
       </div>
     </div>
   );
