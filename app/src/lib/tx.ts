@@ -13,6 +13,7 @@ import {
   NETWORK_PASSPHRASE,
   RPC_URL,
   TOKEN_ID,
+  normalizeClaimCode,
   plainChainError,
   toBaseUnits,
 } from "@/lib/cuota";
@@ -222,8 +223,9 @@ export async function refundMatch(signer: Signer, poolId: string): Promise<Write
 export async function claimViaSponsor(
   signer: Signer,
   poolId: string,
-  claimCode: string,
+  rawClaimCode: string,
 ): Promise<WriteResult> {
+  const claimCode = normalizeClaimCode(rawClaimCode);
   try {
     const S = await import("@stellar/stellar-sdk");
     const { assembledXdr } = await buildInvoke(signer, "claim", [
@@ -259,9 +261,10 @@ export async function claimViaSponsor(
 export async function onboardViaSponsor(
   signer: Signer,
   poolId: string,
-  claimCode: string,
+  rawClaimCode: string,
   assetIssuer: string,
 ): Promise<WriteResult> {
+  const claimCode = normalizeClaimCode(rawClaimCode);
   try {
     const S = await import("@stellar/stellar-sdk");
     const status = await fetch(

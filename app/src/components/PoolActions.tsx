@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faHandHoldingHeart, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
-import { Pool, fmtUsdc, refundedAddresses, shortAddress } from "@/lib/cuota";
+import { Pool, fmtUsdc, isValidAmount, refundedAddresses, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { fundMatch, refundContributor, refundMatch } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";

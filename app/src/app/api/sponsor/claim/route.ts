@@ -11,7 +11,7 @@
  */
 
 import * as S from "@stellar/stellar-sdk";
-import { CONTRACT_ID, NETWORK_PASSPHRASE } from "@/lib/cuota";
+import { CONTRACT_ID, NETWORK_PASSPHRASE, normalizeClaimCode } from "@/lib/cuota";
 import {
   callerKey,
   claimCodeMatches,
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
     functionName !== "claim" ||
     Number(argPoolId) !== body.poolId ||
     argBeneficiary !== pool.beneficiary ||
-    argCode !== body.claimCode
+    argCode !== normalizeClaimCode(body.claimCode)
   ) {
     return jsonError(
       "Refused: that transaction is not a claim for this bill by its beneficiary.",

@@ -9,7 +9,7 @@ import {
   faHandHoldingHeart,
 } from "@fortawesome/free-solid-svg-icons";
 import Link from "next/link";
-import { Pool, generateClaimCode, saveClaimCode } from "@/lib/cuota";
+import { Pool, generateClaimCode, isValidAmount, saveClaimCode } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { createPool, fundMatch } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
@@ -64,16 +64,16 @@ export default function CreatePage() {
       e.beneficiary =
         "That does not look like a Stellar account address. It starts with G and is 56 characters long.";
     const t = Number(target);
-    if (!target || Number.isNaN(t) || t <= 0)
-      e.target = "Set a target above zero, in USDC.";
+    if (!isValidAmount(target))
+      e.target = "Set a target above zero, in USDC, up to 7 decimal places.";
     if (!deadline || new Date(deadline).getTime() <= Date.now())
       e.deadline = "Pick a deadline in the future. Miss it and everyone is refunded.";
     if (useMatch) {
       const ma = Number(matchAmount);
       const mt = Number(matchThreshold);
-      if (!matchAmount || Number.isNaN(ma) || ma <= 0)
+      if (!isValidAmount(matchAmount))
         e.matchAmount = "Set the matching amount in USDC, or untick matching.";
-      if (!matchThreshold || Number.isNaN(mt) || mt <= 0 || (t > 0 && mt > t))
+      if (!isValidAmount(matchThreshold) || (t > 0 && mt > t))
         e.matchThreshold =
           "The match should unlock at or below the target, so it can actually help.";
     }

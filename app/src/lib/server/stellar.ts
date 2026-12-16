@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 import * as S from "@stellar/stellar-sdk";
-import { CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL } from "@/lib/cuota";
+import { CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL, normalizeClaimCode } from "@/lib/cuota";
 
 export const rpc = new S.rpc.Server(RPC_URL);
 export const horizon = new S.Horizon.Server(HORIZON_URL);
@@ -66,7 +66,7 @@ export async function readPool(poolId: number): Promise<RawPool | null> {
 }
 
 export function claimCodeMatches(pool: RawPool, claimCode: string): boolean {
-  const digest = createHash("sha256").update(claimCode, "utf8").digest("hex");
+  const digest = createHash("sha256").update(normalizeClaimCode(claimCode), "utf8").digest("hex");
   return digest === pool.claimHashHex;
 }
 

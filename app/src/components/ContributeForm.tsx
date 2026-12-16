@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faHandHoldingHeart, faKey, faReceipt } from "@fortawesome/free-solid-svg-icons";
-import { Pool, fmtUsdc } from "@/lib/cuota";
+import { Pool, fmtUsdc, isValidAmount } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { contribute } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
@@ -24,8 +24,8 @@ export function ContributeForm({ pool }: { pool: Pool }) {
   async function onSubmit(ev: React.FormEvent) {
     ev.preventDefault();
     const n = Number(amount);
-    if (!amount || Number.isNaN(n) || n <= 0) {
-      setFieldErr("Enter an amount above zero, in USDC.");
+    if (!isValidAmount(amount)) {
+      setFieldErr("Enter an amount above zero, in USDC, up to 7 decimal places.");
       return;
     }
     if (!signer) {

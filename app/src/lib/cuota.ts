@@ -123,6 +123,8 @@ export function plainChainError(raw: string): string {
     return "That account does not hold enough test USDC for this. Fund the demo wallet or lower the amount.";
   if (/trustline/i.test(raw))
     return "That account has no trustline for the test USDC token yet.";
+  if (/invalid.*address|checksum|strkey/i.test(raw))
+    return "That Stellar address is not valid. Check it character by character and try again.";
   if (/tx_bad_seq|bad sequence/i.test(raw))
     return "The account sequence moved under us. Try again once.";
   if (/tx_insufficient_fee|insufficient fee/i.test(raw))
@@ -349,11 +351,28 @@ export function generateClaimCode(): string {
   return `${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}-${chars.slice(8).join("")}`;
 }
 
-/** Whole USDC (as typed) to 7-decimal base units, exact via string math. */
+/** Whole USDC (as typed) to 7-decimal base units, exact via string math.
+ *  Rejects exponent notation, signs, and precision beyond 7 decimals by
+ *  returning 0n, which every caller treats as an invalid amount. */
 export function toBaseUnits(amount: string): bigint {
-  const [whole, frac = ""] = amount.trim().split(".");
+  const t = amount.trim();
+  if (!/^\d+(\.\d{1,7})?$/.test(t) && !/^\.\d{1,7}$/.test(t)) return 0n;
+  const [whole, frac = ""] = t.split(".");
   const padded = (frac + "0000000").slice(0, 7);
   return BigInt(whole || "0") * DECIMALS + BigInt(padded || "0");
+}
+
+export function isValidAmount(amount: string): boolean {
+  return toBaseUnits(amount) > 0n;
+}
+
+/** Canonical claim code: uppercase, dashes every 4 of 12 characters.
+ *  Accepts codes typed with or without dashes or spaces. */
+export function normalizeClaimCode(code: string): string {
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (clean.length === 12)
+    return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8)}`;
+  return code.trim().toUpperCase();
 }
 
 export function shareText(pool: Pool, url: string): string {
@@ -393,12 +412,12 @@ export const DEMO_POOL: Pool = {
     deadline: Math.floor(Date.now() / 1000) + 2 * 24 * 3600,
   },
   contributions: [
-    { label: "Adaeze", address: "GADA", amount: 120, at: "Mon 9:12" },
-    { label: "Tunde", address: "GTUN", amount: 80, at: "Mon 11:40" },
-    { label: "Funmi", address: "GFUN", amount: 65, at: "Tue 8:03" },
-    { label: "Chidi", address: "GCHI", amount: 50, at: "Tue 19:26" },
-    { label: "Mrs Okafor", address: "GOKA", amount: 60, at: "Wed 7:15" },
-    { label: "Seun", address: "GSEU", amount: 40, at: "Wed 21:02" },
+    { label: "Adaeze", address: "GADA", amount: 80, at: "Mon 9:12" },
+    { label: "Tunde", address: "GTUN", amount: 60, at: "Mon 11:40" },
+    { label: "Funmi", address: "GFUN", amount: 45, at: "Tue 8:03" },
+    { label: "Chidi", address: "GCHI", amount: 35, at: "Tue 19:26" },
+    { label: "Mrs Okafor", address: "GOKA", amount: 25, at: "Wed 7:15" },
+    { label: "Seun", address: "GSEU", amount: 20, at: "Wed 21:02" },
   ],
 };
 

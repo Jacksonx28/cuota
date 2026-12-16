@@ -141,8 +141,8 @@ export default function ClaimPage({
         <div className="field">
           <label htmlFor="claim-code">Claim code</label>
           <p className="hint" id="claim-code-hint">
-            From the organiser, not from this website. Cuota never displays
-            it after creation.
+            From the organiser, not from this website. Dashes optional,
+            we will tidy it up.
           </p>
           <input
             id="claim-code"
