@@ -92,6 +92,12 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
           <>Target reached. The full amount went to the beneficiary.</>
         ) : pool.status === "refunded" ? (
           <>Target missed. Every contribution went back to its sender.</>
+        ) : pool.raisedUsdc > pool.targetUsdc ? (
+          <>
+            <strong>Target passed.</strong>{" "}
+            {fmtUsdc(pool.raisedUsdc - pool.targetUsdc)} USDC over. The
+            beneficiary claims the full amount, excess included.
+          </>
         ) : (
           <>
             <strong>{pct}% there.</strong> {fmtUsdc(left)} USDC to go. If the

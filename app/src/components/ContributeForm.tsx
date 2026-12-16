@@ -89,7 +89,7 @@ export function ContributeForm({ pool }: { pool: Pool }) {
               <p className="hint" id="amount-hint">
                 Goes to the escrow, not to the organiser. Refunded in full
                 if the target is missed. Anyone with this link can pay a
-                share.
+                share. Amounts over the target go to the beneficiary too.
               </p>
               <input
                 id="amount"

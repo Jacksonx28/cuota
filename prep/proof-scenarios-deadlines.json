@@ -1,0 +1,72 @@
+{
+  "base": "https://getcuota.vercel.app",
+  "contract": "CCU7FMRR5VNOX6Z3PA6UXBHJHH7ISHP3LIMXLBUESY2GSDMZD3UNRFLW",
+  "finishedAt": "2026-12-16T04:10:54.113Z",
+  "rows": [
+    {
+      "id": "U5",
+      "type": "use-case",
+      "name": "Hospital deposit urgent, target met at last minute",
+      "ok": true,
+      "detail": "final 30 landed ~30s before deadline, claimed 70, late extra #7",
+      "txs": [
+        "7090a519468b14e13b3e66ff57ef2eba0bb32012b9d5aaca81c73c73e922b288",
+        "0cb1f8fad9bd479d42c316cbc384fcba7ac08fa5c9cad35b7ce26854a8399728",
+        "b3110a8065dd1969014993ec43cf397552a614fcb707e34667261ba9f459fe94"
+      ]
+    },
+    {
+      "id": "U11c",
+      "type": "use-case",
+      "name": "Contribute after deadline rejected",
+      "ok": true,
+      "detail": "hospital pool",
+      "txs": []
+    },
+    {
+      "id": "U4",
+      "type": "use-case",
+      "name": "Wedding, claim after deadline, target met in time",
+      "ok": true,
+      "detail": "claimed 80 after deadline",
+      "txs": [
+        "d080083b8b24a928569e3624cf6b2343c96543c63ddd099d59bfe3aad25c6ed8",
+        "f9c284501ae053f65c35f10693bf19affe2cfeb763a2907c7c7bd3316fa44585"
+      ]
+    },
+    {
+      "id": "U3",
+      "type": "use-case",
+      "name": "Classmates levy many small, missed, all refunded",
+      "ok": true,
+      "detail": "6 refunded 45 total, repeat 0",
+      "txs": [
+        "97e6dc34d9eaba3c5664f6cbd6d067355182cfd9607d4816fe94957d88d03614",
+        "78bb07e90da713e1ea4901ffedb602ba95253a611e8aa2ad7ed112cd655ec1de",
+        "080e2c3727afada275122f40030d38490b77e9466696d69d733b519ea1cddec8",
+        "c42ad02cf42d9aa5a6bbdce501dd9ae3aaf0a3b4cdea5004ed6cd384bd3ee581",
+        "5e10c5df6625248b69404797492adecf45829bea53db25bf179b283a0cd85dc0",
+        "ef2080896f63a805a20832a6250c8230060c21043d3d5899fc6414cbdb619b2a"
+      ]
+    },
+    {
+      "id": "R9",
+      "type": "regression",
+      "name": "Idempotent refunds",
+      "ok": true,
+      "detail": "repeat pays 0",
+      "txs": []
+    },
+    {
+      "id": "U8b",
+      "type": "use-case",
+      "name": "Match missed by 1, matcher refunded idempotently",
+      "ok": true,
+      "detail": "refund 40, repeat 0",
+      "txs": [
+        "9ffc7e9a272b60d565ad636cecc04b8231912d653272700395a91bf6d0a59ea3",
+        "5f1cb332f934fb023209c809fcc322062849cfb4c335b927c4d01af3e9c32673"
+      ]
+    }
+  ]
+}
