@@ -34,14 +34,24 @@ the beneficiary can claim without ever buying XLM.
    anyone can trigger them, funds go only to each contributor, and a
    repeat call pays zero.
 
-## Testnet proof (2026-12-15)
+## Testnet proof
 
-Stellar testnet, protocol 30. Full machine-readable record in
-`prep/proof.json`.
+Current live contract (2026-12-16, with claim-code rotation, organiser
+cancel, and contributor withdrawal delay with vote waiver):
 
 | Item | Value |
 |---|---|
 | Cuota contract | `CAVUMRCNQ7NZW4UTQZG5L7QDQSFIQHSK2X6VTA43HUNH2YPCTP3HXLG3` |
+| Claim on current contract | `4f268341701ac37d2bf07cdf0628ee0d4b9df544bc6e1d044548ddaf4de7af37` |
+| Organiser cancel on current contract | `a1dc8ebb6d95c38edff54af691e5a9531f9bb54574301b76ea25ae9e03bcdb06` |
+
+Original rehearsal (2026-12-15). Stellar testnet, protocol 30. Full
+machine-readable record in `prep/proof.json`. These hashes belong to the
+first deployed contract, since superseded by the contract above.
+
+| Item | Value |
+|---|---|
+| Original Cuota contract | `CDWXQ67K5DTYFEZBX67Z6GQJW7YAX7TGIFFIVLSQWSWSOWU34AQLGTHE` |
 | Test token SAC | `CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK` |
 | Deploy tx | `58020e26c47bf2a5d404576fc13c76e694c230f7ae429406acd0e8adb68b9778` |
 | Sponsored beneficiary (0 XLM) | `8975de72885c4d2714268e68019e77fcad6001db3b216cbbd8626993f88a9ad5` |
