@@ -1,0 +1,99 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "contract": "CCU7FMRR5VNOX6Z3PA6UXBHJHH7ISHP3LIMXLBUESY2GSDMZD3UNRFLW",
+  "sponsor": "GAJ7SZY7RXK7MKYPEGOHOQFRUUB2DAY3CHSGDLQEBY5EW35SVZVD3VDT",
+  "assetIssuer": "GCV7IWSGI5KR7RQHF25OJ6WQPIKODQXEPZNTZM6VAZRFWZIWCON3SCIF",
+  "beneficiary": "GCHBKEUSBNRJZTNRJZJSMKQUCQCXM7HNAKIQ6SB3XDZJCTDL3ZDIMIH3",
+  "poolId": 24,
+  "finishedAt": "2026-12-16T07:25:30.312Z",
+  "rows": [
+    {
+      "id": "T0",
+      "name": "Beneficiary starts as existing funded account with no trustline",
+      "ok": true,
+      "detail": "XLM 10000.0000000, trustline absent",
+      "txs": []
+    },
+    {
+      "id": "T1",
+      "name": "Pool met at 40 of 40",
+      "ok": true,
+      "detail": "pool 24",
+      "txs": [
+        "37ffdc7be52a8fdd1c9e013216aae083f0ed4d3c0de4b7cb3a0c787d31386a59",
+        "974ed98932c50dcf1a768c56f3c18f4314e911b7dba9ca67beea13122ff9f7d2"
+      ]
+    },
+    {
+      "id": "T2",
+      "name": "Claim before trustline setup still cannot land",
+      "ok": true,
+      "detail": "simulation fails without trustline, as before",
+      "txs": []
+    },
+    {
+      "id": "T3",
+      "name": "Wrong claim code refused",
+      "ok": true,
+      "detail": "403 That claim code does not match this bill.",
+      "txs": []
+    },
+    {
+      "id": "T4",
+      "name": "Wrong account (stranger sandwich, right code) refused",
+      "ok": true,
+      "detail": "403 Refused: that is not exactly the sponsored setup transaction for this bill's beneficiary.",
+      "txs": []
+    },
+    {
+      "id": "T5",
+      "name": "Unsigned beneficiary sandwich refused",
+      "ok": true,
+      "detail": "403 The beneficiary has not signed this transaction.",
+      "txs": []
+    },
+    {
+      "id": "T6",
+      "name": "New-account 4-op shape on existing account refused",
+      "ok": true,
+      "detail": "403 Refused: that is not exactly the sponsored setup transaction for this bill's beneficiary.",
+      "txs": []
+    },
+    {
+      "id": "T7",
+      "name": "Sponsored trustline added to existing account, beneficiary XLM untouched",
+      "ok": true,
+      "detail": "status 200, XLM 10000.0000000 -> 10000.0000000",
+      "txs": [
+        "37b917a2c824201ce9f8604b83ce7d73369874700d43850a259509fc35312a1b"
+      ]
+    },
+    {
+      "id": "T8",
+      "name": "Repeat onboard is idempotent alreadyOnboarded",
+      "ok": true,
+      "detail": "200 {\"ok\":true,\"alreadyOnboarded\":true,\"beneficiary\":\"GCHBKEUSBNRJZTNRJZJSMKQUCQCXM7HNAKIQ6SB3XDZJCTDL3ZDIMIH3\"}",
+      "txs": []
+    },
+    {
+      "id": "T9",
+      "name": "Claim succeeds end to end, 40 USDC lands, XLM still untouched",
+      "ok": true,
+      "detail": "claim status 200, USDC base units 400000000, XLM 10000.0000000",
+      "txs": [
+        "5d0a5804f0964df1eed9f64928dd5d12419bd92d46518886689b298a2e12f254"
+      ]
+    },
+    {
+      "id": "T10",
+      "name": "Regression: new zero-XLM beneficiary still onboards and claims",
+      "ok": true,
+      "detail": "pool 25, USDC base units 100000000, XLM 0.0000000",
+      "txs": [
+        "34562f7a0fddc0252ca472fb70ebde8ed2de82d49485633232bda16c5fd74fa8",
+        "4df5c876405033c51ca827b2f1530e963ccac33327e16b92e062fbaf6e54c461",
+        "31fc59dcdd877acf415504a9ec1744c2e8571d8553608bea9411b309fcfb5708"
+      ]
+    }
+  ]
+}

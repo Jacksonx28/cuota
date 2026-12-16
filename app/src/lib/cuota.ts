@@ -122,7 +122,7 @@ export function plainChainError(raw: string): string {
   if (/insufficient balance|underfunded|balance is not sufficient/i.test(raw))
     return "That account does not hold enough test USDC for this. Fund the demo wallet or lower the amount.";
   if (/trustline/i.test(raw))
-    return "That account has no trustline for the test USDC token yet.";
+    return "That account cannot receive test USDC yet. On the claim page, tap the setup button first: Cuota sponsors the trustline, so it costs you no XLM.";
   if (/invalid.*address|checksum|strkey/i.test(raw))
     return "That Stellar address is not valid. Check it character by character and try again.";
   if (/tx_bad_seq|bad sequence/i.test(raw))

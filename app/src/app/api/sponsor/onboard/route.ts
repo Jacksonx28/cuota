@@ -1,13 +1,23 @@
 /**
- * Sponsor onboarding: create the beneficiary account at 0 XLM with a
- * sponsored test-USDC trustline, so claiming needs no XLM at all.
+ * Sponsor onboarding: get the beneficiary ready to claim at 0 XLM cost
+ * to them, with a sponsored test-USDC trustline. Two shapes:
+ *
+ * - No account yet: create it at 0 XLM inside the sponsorship sandwich
+ *   (begin sponsoring / createAccount / changeTrust / end sponsoring).
+ * - Account already exists but has no test-USDC trustline: the same
+ *   sandwich without createAccount (begin / changeTrust / end), so the
+ *   trustline reserve is sponsored too. The beneficiary must sign:
+ *   nobody else can add a trustline to their account, sponsor included.
  *
  * GET  -> sponsor address + asset issuer (public info for building the tx)
  * POST -> { poolId, claimCode, signedXdr }
- *   The beneficiary signs the sponsorship sandwich; this endpoint checks
- *   the claim code against the on-chain hash, validates the transaction
- *   is exactly the four sponsorship operations for that beneficiary, then
- *   co-signs as sponsor and submits. Anything else is refused.
+ *   This endpoint checks the claim code against the on-chain hash,
+ *   validates the transaction is exactly the sponsorship operations for
+ *   that pool's immutable beneficiary, then co-signs as sponsor and
+ *   submits. Anything else is refused, so the sponsor is not an open
+ *   faucet: sponsoring needs an unclaimed pool, its claim code, and the
+ *   beneficiary's own signature. Already having the trustline is a
+ *   quiet success, so retries are idempotent.
  */
 
 import * as S from "@stellar/stellar-sdk";
@@ -60,19 +70,15 @@ export async function POST(req: Request) {
   if (!claimCodeMatches(pool, body.claimCode))
     return jsonError("That claim code does not match this bill.", 403);
 
-  // Already onboarded? Say so instead of failing on createAccount.
+  // Already ready? Say so instead of failing on a duplicate trustline.
   const existing = await horizon.loadAccount(pool.beneficiary).catch(() => null);
-  if (existing) {
-    const hasTrustline = existing.balances.some(
-      (b) => "asset_code" in b && b.asset_code === "USDC" && b.asset_issuer === asset.issuer,
-    );
-    if (hasTrustline)
-      return Response.json({ ok: true, alreadyOnboarded: true, beneficiary: pool.beneficiary });
-    return jsonError(
-      "The beneficiary account already exists but has no test USDC trustline. Add the trustline from that account, then claim.",
-      409,
-    );
-  }
+  const hasTrustline = existing?.balances.some(
+    (b) => "asset_code" in b && b.asset_code === "USDC" && b.asset_issuer === asset.issuer,
+  );
+  if (hasTrustline)
+    return Response.json({ ok: true, alreadyOnboarded: true, beneficiary: pool.beneficiary });
+  if (pool.claimed)
+    return jsonError("This bill has already been claimed. The claim code is single-use.", 409);
 
   let tx: S.Transaction;
   try {
@@ -84,24 +90,43 @@ export async function POST(req: Request) {
   }
 
   const ops = tx.operations;
-  const valid =
-    tx.source === sponsor.publicKey() &&
+  type Op = (typeof ops)[number];
+  const isBegin = (op: Op) =>
+    op.type === "beginSponsoringFutureReserves" &&
+    (op as S.Operation.BeginSponsoringFutureReserves).sponsoredId === pool.beneficiary;
+  const isTrustline = (op: Op) =>
+    op.type === "changeTrust" &&
+    op.source === pool.beneficiary &&
+    (op as S.Operation.ChangeTrust).line instanceof S.Asset &&
+    ((op as S.Operation.ChangeTrust).line as S.Asset).code === "USDC" &&
+    ((op as S.Operation.ChangeTrust).line as S.Asset).issuer === asset.issuer;
+  const isEnd = (op: Op) =>
+    op.type === "endSponsoringFutureReserves" && op.source === pool.beneficiary;
+
+  // New account: 4 ops with createAccount. Existing account: the same
+  // sandwich without it. The shape must match the account's real state,
+  // so a createAccount cannot be replayed onto an existing account and
+  // a trustline-only sandwich cannot skip account creation.
+  const validNewAccount =
+    !existing &&
     ops.length === 4 &&
-    ops[0].type === "beginSponsoringFutureReserves" &&
-    (ops[0] as S.Operation.BeginSponsoringFutureReserves).sponsoredId === pool.beneficiary &&
+    isBegin(ops[0]) &&
     ops[1].type === "createAccount" &&
     (ops[1] as S.Operation.CreateAccount).destination === pool.beneficiary &&
     Number((ops[1] as S.Operation.CreateAccount).startingBalance) === 0 &&
-    ops[2].type === "changeTrust" &&
-    ops[2].source === pool.beneficiary &&
-    (ops[2] as S.Operation.ChangeTrust).line instanceof S.Asset &&
-    ((ops[2] as S.Operation.ChangeTrust).line as S.Asset).code === "USDC" &&
-    ((ops[2] as S.Operation.ChangeTrust).line as S.Asset).issuer === asset.issuer &&
-    ops[3].type === "endSponsoringFutureReserves" &&
-    ops[3].source === pool.beneficiary;
+    isTrustline(ops[2]) &&
+    isEnd(ops[3]);
+  const validExistingAccount =
+    Boolean(existing) &&
+    ops.length === 3 &&
+    isBegin(ops[0]) &&
+    isTrustline(ops[1]) &&
+    isEnd(ops[2]);
+  const valid =
+    tx.source === sponsor.publicKey() && (validNewAccount || validExistingAccount);
   if (!valid)
     return jsonError(
-      "Refused: that is not exactly the sponsored onboarding transaction for this bill's beneficiary.",
+      "Refused: that is not exactly the sponsored setup transaction for this bill's beneficiary.",
       403,
     );
 

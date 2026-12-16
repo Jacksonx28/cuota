@@ -76,3 +76,15 @@ writing its proof file, so round 1 hashes are not all recorded here).
 Total: 80/100. Weak legs in order: real pool with real people,
 no-trustline beneficiary guidance, Freighter repeat pass, CCTP stretch
 not built, naira off-ramp partner later (never pitched).
+
+## Addendum (2026-12-16, proven 11/11 and shipped)
+
+U10b fix shipped on top of a57c283:
+sponsor onboard now accepts the sponsored trustline sandwich for an
+existing account (begin / changeTrust / end, beneficiary-signed,
+claim-code and immutable-beneficiary gated, idempotent), and the claim
+page detects the missing trustline and offers one-tap set up and
+claim. Proof scripts/prove-trustline.mjs rows T0 to T10 passed 11/11
+on 2026-12-16 with fresh wallets (pool 24 existing-account, pool 25
+zero-XLM regression); hashes in prep/proof-trustline.json, detail in
+prep/TRUSTLINE_FIX.md.

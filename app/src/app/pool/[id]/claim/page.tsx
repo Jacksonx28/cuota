@@ -7,7 +7,13 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faKey, faCoins, faShieldHalved, faPlug } from "@fortawesome/free-solid-svg-icons";
 import { Pool, fetchPool, fmtUsdc, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
-import { claimViaSponsor, onboardViaSponsor } from "@/lib/tx";
+import {
+  BeneficiarySetup,
+  WriteResult,
+  checkBeneficiarySetup,
+  claimViaSponsor,
+  onboardViaSponsor,
+} from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
 import { TxStatus, TxState } from "@/components/TxStatus";
 
@@ -25,6 +31,7 @@ export default function ClaimPage({
   const [code, setCode] = useState("");
   const [demoKey, setDemoKey] = useState("");
   const [fieldErr, setFieldErr] = useState<string | null>(null);
+  const [setup, setSetup] = useState<BeneficiarySetup | null>(null);
   const [txState, setTxState] = useState<TxState>({ phase: "idle" });
   const busy = txState.phase === "pending";
 
@@ -44,6 +51,23 @@ export default function ClaimPage({
 
   const isBeneficiary = Boolean(pool && signer && signer.address === pool.beneficiary);
 
+  // Is the beneficiary account able to receive test USDC yet? An account
+  // that already exists without the trustline needs the sponsored setup
+  // below before the claim can land.
+  useEffect(() => {
+    if (isDemo || !pool || !signer || signer.address !== pool.beneficiary) {
+      setSetup(null);
+      return;
+    }
+    let live = true;
+    checkBeneficiarySetup(pool.beneficiary).then((res) => {
+      if (live) setSetup(res?.setup ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [isDemo, pool, signer]);
+
   function checkCode(): boolean {
     if (code.replace(/[^A-Z0-9]/gi, "").length < 8) {
       setFieldErr("Type the full claim code the organiser gave you. It looks like ABCD-EFGH-JKLM.");
@@ -53,35 +77,69 @@ export default function ClaimPage({
     return true;
   }
 
-  async function onOnboard() {
-    if (!signer || !checkCode()) return;
+  async function runSetup(): Promise<WriteResult | null> {
+    if (!signer) return null;
     setTxState({
       phase: "pending",
-      label: "Sponsoring your account setup at zero XLM…",
+      label:
+        setup === "needs-trustline"
+          ? "Adding the test USDC trustline, reserve sponsored. Sign once in your wallet…"
+          : "Sponsoring your account setup at zero XLM. Sign once in your wallet…",
     });
-    const status = await fetch("/api/sponsor/onboard")
-      .then((r) => r.json().catch(() => ({})))
-      .catch(() => ({}));
-    const issuer = (status as { assetIssuer?: string }).assetIssuer;
-    if (!issuer) {
+    const checked = await checkBeneficiarySetup(signer.address);
+    if (!checked) {
       setTxState({
         phase: "done",
         label: "",
         result: { ok: false, error: "The sponsor service is not configured." },
       });
-      return;
+      return null;
     }
-    const result = await onboardViaSponsor(signer, id, code.trim(), issuer);
-    setTxState({
-      phase: "done",
-      label: "Your account is set up with zero XLM. Now claim.",
-      result,
-    });
+    if (checked.setup === "ready") {
+      setSetup("ready");
+      return { ok: true, alreadyOnboarded: true };
+    }
+    const result = await onboardViaSponsor(signer, id, code.trim(), checked.assetIssuer);
+    if (!result.ok) {
+      setTxState({ phase: "done", label: "", result });
+      return null;
+    }
+    setSetup("ready");
+    return result;
+  }
+
+  async function onOnboard() {
+    if (!signer || !checkCode()) return;
+    const result = await runSetup();
+    if (result) {
+      setTxState({
+        phase: "done",
+        label: result.alreadyOnboarded
+          ? "Your account can already receive test USDC. Now claim."
+          : "Your account can receive test USDC now, at zero XLM cost to you. Now claim.",
+        result,
+      });
+    }
   }
 
   async function onClaim(ev: React.FormEvent) {
     ev.preventDefault();
     if (!signer || !checkCode()) return;
+    // One tap: if the account cannot receive test USDC yet, run the
+    // sponsored setup first, then claim. That is two wallet signatures,
+    // one for the trustline and one for the claim itself.
+    let effectiveSetup = setup;
+    if (effectiveSetup !== "ready" && isBeneficiary) {
+      const checked = await checkBeneficiarySetup(signer.address);
+      if (checked) {
+        effectiveSetup = checked.setup;
+        setSetup(checked.setup);
+      }
+    }
+    if (effectiveSetup === "needs-trustline" || effectiveSetup === "missing-account") {
+      const setupResult = await runSetup();
+      if (!setupResult) return;
+    }
     setTxState({
       phase: "pending",
       label: "Releasing the collected USDC to the beneficiary…",
@@ -163,16 +221,37 @@ export default function ClaimPage({
             </p>
           )}
         </div>
+        {isBeneficiary && setup === "needs-trustline" && (
+          <div className="form-ok" role="status">
+            Your account exists, but it cannot receive test USDC yet. One
+            tap below adds the trustline with the reserve sponsored by
+            Cuota, so it costs you no XLM. Only you can sign for your own
+            account, so your wallet will ask you to sign the setup, then
+            the claim.
+          </div>
+        )}
+        {isBeneficiary && setup === "missing-account" && (
+          <div className="form-ok" role="status">
+            This beneficiary account does not exist on Stellar yet. One tap
+            below creates it at zero XLM with the test USDC trustline
+            sponsored by Cuota, then claims. Your wallet will ask you to
+            sign the setup, then the claim.
+          </div>
+        )}
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            disabled={busy || isDemo || !signer}
-            onClick={onOnboard}
-          >
-            <FontAwesomeIcon icon={faPlug} aria-hidden="true" />
-            Set up my account, zero XLM
-          </button>
+          {setup !== "ready" && (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              disabled={busy || isDemo || !signer}
+              onClick={onOnboard}
+            >
+              <FontAwesomeIcon icon={faPlug} aria-hidden="true" />
+              {setup === "needs-trustline"
+                ? "Add USDC trustline, sponsored"
+                : "Set up my account, zero XLM"}
+            </button>
+          )}
           <button
             type="submit"
             className="btn btn-primary"
@@ -180,7 +259,11 @@ export default function ClaimPage({
             style={{ flex: 1 }}
           >
             <FontAwesomeIcon icon={faKey} aria-hidden="true" />
-            {busy ? "Working…" : "Claim the collected USDC"}
+            {busy
+              ? "Working…"
+              : setup === "needs-trustline" || setup === "missing-account"
+                ? "Set up and claim the USDC"
+                : "Claim the collected USDC"}
           </button>
         </div>
         {isDemo && (

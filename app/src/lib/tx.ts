@@ -24,6 +24,8 @@ export interface WriteResult {
   txHash?: string;
   returnValue?: unknown;
   error?: string;
+  /** Setup was already done; nothing was signed or sent. */
+  alreadyOnboarded?: boolean;
 }
 
 type Sdk = typeof import("@stellar/stellar-sdk");
@@ -253,10 +255,47 @@ export async function claimViaSponsor(
   }
 }
 
+export type BeneficiarySetup = "missing-account" | "needs-trustline" | "ready";
+
 /**
- * Ask the sponsor to create the beneficiary account at 0 XLM with a
- * sponsored test-USDC trustline. Beneficiary signs the sponsorship
- * sandwich; sponsor co-signs and submits after checking the claim code.
+ * Where the beneficiary account stands before claiming: no account yet,
+ * an existing account without the test-USDC trustline, or ready.
+ * Returns null when the sponsor service or Horizon cannot answer, so
+ * the UI can stay quiet instead of guessing.
+ */
+export async function checkBeneficiarySetup(
+  address: string,
+): Promise<{ setup: BeneficiarySetup; assetIssuer: string } | null> {
+  try {
+    const status = await fetch("/api/sponsor/onboard").then((r) =>
+      r.json().catch(() => ({})),
+    );
+    const assetIssuer = (status as { assetIssuer?: string }).assetIssuer;
+    if (!assetIssuer) return null;
+    const S = await import("@stellar/stellar-sdk");
+    const horizon = new S.Horizon.Server(
+      process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+    );
+    const account = await horizon.loadAccount(address).catch(() => null);
+    if (!account) return { setup: "missing-account", assetIssuer };
+    const hasTrustline = account.balances.some(
+      (b) =>
+        "asset_code" in b && b.asset_code === "USDC" && b.asset_issuer === assetIssuer,
+    );
+    return { setup: hasTrustline ? "ready" : "needs-trustline", assetIssuer };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ask the sponsor to get the beneficiary ready to claim: create the
+ * account at 0 XLM if it does not exist yet, or add the sponsored
+ * test-USDC trustline to an existing account. Either way the
+ * beneficiary signs the sponsorship sandwich (only they can add a
+ * trustline to their own account) and the sponsor co-signs and submits
+ * after checking the claim code. Already ready is a quiet success with
+ * no signature prompt.
  */
 export async function onboardViaSponsor(
   signer: Signer,
@@ -275,18 +314,29 @@ export async function onboardViaSponsor(
     const horizon = new S.Horizon.Server(
       process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
     );
+    const existing = await horizon.loadAccount(signer.address).catch(() => null);
+    if (
+      existing?.balances.some(
+        (b) =>
+          "asset_code" in b && b.asset_code === "USDC" && b.asset_issuer === assetIssuer,
+      )
+    ) {
+      return { ok: true, alreadyOnboarded: true };
+    }
     const sponsorAccount = await horizon.loadAccount(sponsorAddress);
     const asset = new S.Asset("USDC", assetIssuer);
-    const tx = new S.TransactionBuilder(sponsorAccount, {
+    const builder = new S.TransactionBuilder(sponsorAccount, {
       fee: "10000",
       networkPassphrase: NETWORK_PASSPHRASE,
-    })
-      .addOperation(
-        S.Operation.beginSponsoringFutureReserves({ sponsoredId: signer.address }),
-      )
-      .addOperation(
+    }).addOperation(
+      S.Operation.beginSponsoringFutureReserves({ sponsoredId: signer.address }),
+    );
+    if (!existing) {
+      builder.addOperation(
         S.Operation.createAccount({ destination: signer.address, startingBalance: "0" }),
-      )
+      );
+    }
+    const tx = builder
       .addOperation(S.Operation.changeTrust({ asset, source: signer.address }))
       .addOperation(S.Operation.endSponsoringFutureReserves({ source: signer.address }))
       .setTimeout(180)
@@ -306,7 +356,7 @@ export async function onboardViaSponsor(
     if (!res.ok || !body.ok) {
       return { ok: false, error: body.error ?? "The sponsor refused onboarding." };
     }
-    return { ok: true, txHash: body.txHash };
+    return { ok: true, txHash: body.txHash, alreadyOnboarded: body.alreadyOnboarded };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
