@@ -56,9 +56,9 @@ async function buildInvoke(
     if (!("auth" in op) || !op.auth) continue;
     for (let i = 0; i < op.auth.length; i++) {
       const entry = op.auth[i];
-      const cred = entry.credentials();
-      if (cred.switch().name !== "sorobanCredentialsAddress") continue;
-      const addr = S.Address.fromScAddress(cred.address().address()).toString();
+      const cred = entry.credentials;
+      if (cred.type !== "sorobanCredentialsAddress") continue;
+      const addr = S.Address.fromScAddress(cred.address.address).toString();
       if (addr !== signer.address) continue;
       const signedXdr = await signer.signAuthEntry(entry.toXDR("base64"));
       op.auth[i] = S.xdr.SorobanAuthorizationEntry.fromXDR(signedXdr, "base64");
@@ -176,6 +176,21 @@ export async function fundMatch(
     S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
     S.nativeToScVal(toBaseUnits(threshold), { type: "i128" }),
     S.nativeToScVal(BigInt(matchDeadline), { type: "u64" }),
+  ]);
+}
+
+/** Organiser-only claim-code rotation (lost-code recovery). */
+export async function rotateClaimCode(
+  signer: Signer,
+  poolId: string,
+  newClaimCode: string,
+): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  const hash = await sha256Bytes(newClaimCode);
+  return invoke(signer, "rotate_claim_code", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+    S.nativeToScVal(Buffer.from(hash), { type: "bytes" }),
   ]);
 }
 

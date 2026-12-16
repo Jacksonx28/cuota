@@ -41,7 +41,7 @@ Stellar testnet, protocol 30. Full machine-readable record in
 
 | Item | Value |
 |---|---|
-| Cuota contract | `CDWXQ67K5DTYFEZBX67Z6GQJW7YAX7TGIFFIVLSQWSWSOWU34AQLGTHE` |
+| Cuota contract | `CCU7FMRR5VNOX6Z3PA6UXBHJHH7ISHP3LIMXLBUESY2GSDMZD3UNRFLW` |
 | Test token SAC | `CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK` |
 | Deploy tx | `58020e26c47bf2a5d404576fc13c76e694c230f7ae429406acd0e8adb68b9778` |
 | Sponsored beneficiary (0 XLM) | `8975de72885c4d2714268e68019e77fcad6001db3b216cbbd8626993f88a9ad5` |
@@ -62,6 +62,24 @@ Honest note on the token: the demo uses a test USDC-like asset issued by
 our own testnet issuer and wrapped as a Stellar Asset Contract. It is not
 Circle USDC. The contract stores the token address per pool, so the real
 USDC SAC works unchanged.
+
+## Claim-code recovery + Freighter fix (2026-12-16)
+
+Jackson's manual Freighter pass exposed "Bad union switch: 4": the app
+pinned @stellar/stellar-sdk 13.3.0, which cannot decode TransactionMeta v4
+when polling getTransaction, so a successful create_pool showed as an
+error (his bill landed as pool 4 on the previous contract). App SDK is now
+17.5.0, XDR call sites migrated to the class-based union API, regression
+script `scripts/regress-meta-v4.mjs` decodes that exact transaction.
+
+Claim-code safety: the code is saved in the organiser's browser at
+creation and shown again on the pool page only to the organiser wallet.
+New organiser-only `rotate_claim_code` reissues a lost code before claim;
+it cannot change the beneficiary, target, or move funds. Contract
+redeployed, proof in `prep/proof-rotate.json` (script
+`scripts/deploy-rotate.mjs`): create, contribute 60, wrong code rejected,
+rotate, old code rejected, new code claimed 60 via sponsor fee-bump,
+missed pool refunded 5. Contract tests 16/16.
 
 ## Phase 2 rehearsal proof (2026-12-15)
 

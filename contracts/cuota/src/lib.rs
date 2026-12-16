@@ -49,6 +49,7 @@ pub enum Error {
     MatchAlreadyFunded = 13,
     InvalidMatch = 14,
     Overflow = 15,
+    WrongOrganizer = 16,
 }
 
 #[contracttype]
@@ -316,6 +317,36 @@ impl Cuota {
             (pool.beneficiary.clone(), amount),
         );
         Ok(amount)
+    }
+
+    /// Rotate the claim code. Organiser-only recovery if the code is lost:
+    /// replaces only the claim-code hash, only before claim. It cannot
+    /// change the beneficiary, target, deadline, or move any funds, so the
+    /// no-custody promise holds. The old code stops working immediately.
+    pub fn rotate_claim_code(
+        env: Env,
+        pool_id: u64,
+        organizer: Address,
+        new_claim_hash: BytesN<32>,
+    ) -> Result<(), Error> {
+        let mut pool = load_pool(&env, pool_id)?;
+        if organizer != pool.organizer {
+            return Err(Error::WrongOrganizer);
+        }
+        organizer.require_auth();
+        if pool.claimed {
+            return Err(Error::AlreadyClaimed);
+        }
+        if new_claim_hash == BytesN::from_array(&env, &[0u8; 32]) {
+            return Err(Error::InvalidClaimHash);
+        }
+        pool.claim_hash = new_claim_hash;
+        save_pool(&env, pool_id, &pool);
+        env.events().publish(
+            (Symbol::new(&env, "rotate_code"), pool_id),
+            (organizer,),
+        );
+        Ok(())
     }
 
     /// Refund one contributor after a missed target. Pull-based and
@@ -778,6 +809,27 @@ mod test {
         assert_eq!(client(&s).refund(&id, &s.alice), 500);
         assert_eq!(client(&s).refund(&id, &s.bob), 200);
         assert_eq!(balance(&s, &s.contract_id), 0);
+    }
+
+    #[test]
+    fn rotate_claim_code_recovery() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &1_000);
+        let new_code = Bytes::from_slice(&s.env, b"recovered-code-99");
+        let new_hash = s.env.crypto().sha256(&new_code).to_bytes();
+        // Non-organiser cannot rotate.
+        let res = client(&s).try_rotate_claim_code(&id, &s.alice, &new_hash);
+        assert_eq!(res, Err(Ok(Error::WrongOrganizer)));
+        // Organiser rotates; old code dies, new code claims, beneficiary unchanged.
+        client(&s).rotate_claim_code(&id, &s.organizer, &new_hash);
+        let res = client(&s).try_claim(&id, &s.beneficiary, &code(&s));
+        assert_eq!(res, Err(Ok(Error::WrongClaimCode)));
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &new_code), 1_000);
+        assert_eq!(balance(&s, &s.beneficiary), 1_000);
+        // No rotation after claim.
+        let res = client(&s).try_rotate_claim_code(&id, &s.organizer, &new_hash);
+        assert_eq!(res, Err(Ok(Error::AlreadyClaimed)));
     }
 
     #[test]

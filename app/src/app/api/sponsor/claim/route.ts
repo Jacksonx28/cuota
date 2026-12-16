@@ -65,12 +65,12 @@ export async function POST(req: Request) {
 
   const op = inner.operations[0] as S.Operation.InvokeHostFunction;
   const fn = op.func;
-  if (fn.switch().name !== "hostFunctionTypeInvokeContract")
+  if (fn.type !== "hostFunctionTypeInvokeContract")
     return jsonError("Refused: the sponsor only fee-bumps a single Cuota claim.", 403);
-  const invoke = fn.invokeContract();
-  const contractAddress = S.Address.fromScAddress(invoke.contractAddress()).toString();
-  const functionName = invoke.functionName().toString();
-  const args = invoke.args();
+  const invoke = fn.invokeContract;
+  const contractAddress = S.Address.fromScAddress(invoke.contractAddress).toString();
+  const functionName = invoke.functionName.toString();
+  const args = invoke.args;
   const argPoolId =
     args.length === 3 ? S.scValToNative(args[0]) : null;
   const argBeneficiary =
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
 
   const beneficiaryKp = S.Keypair.fromPublicKey(pool.beneficiary);
   const beneficiarySigned = inner.signatures.some((sig) =>
-    beneficiaryKp.verify(inner.hash(), sig.signature()),
+    beneficiaryKp.verify(inner.hash(), sig.signature),
   );
   if (!beneficiarySigned)
     return jsonError("The beneficiary has not signed this claim.", 403);

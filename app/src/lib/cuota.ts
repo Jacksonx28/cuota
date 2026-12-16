@@ -14,7 +14,7 @@ export const HORIZON_URL =
 /** Deployed testnet contract (Phase 1 proof); env can override. */
 export const CONTRACT_ID =
   process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
-  "CDWXQ67K5DTYFEZBX67Z6GQJW7YAX7TGIFFIVLSQWSWSOWU34AQLGTHE";
+  "CCU7FMRR5VNOX6Z3PA6UXBHJHH7ISHP3LIMXLBUESY2GSDMZD3UNRFLW";
 /** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
 export const TOKEN_ID =
   process.env.NEXT_PUBLIC_TOKEN_ID ??
@@ -106,6 +106,7 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   9: "The target has not been reached yet, so the bill cannot be claimed.",
   10: "Only the named beneficiary can claim this bill. Not the organiser, not anyone else.",
   11: "That claim code does not match this bill. Check it and try again.",
+  16: "Only the organiser of this bill can rotate its claim code.",
   12: "Refunds are not available for this bill right now.",
   13: "This bill already has a matching pledge.",
   14: "The matching terms are not valid. Check the amount, threshold, and match deadline.",
@@ -237,8 +238,7 @@ export async function fetchPoolEvents(
   let cursor: string | undefined;
   for (let page = 0; page < 60; page++) {
     const res = await server.getEvents({
-      startLedger: cursor ? undefined : startLedger,
-      cursor,
+      ...(cursor ? { cursor } : { startLedger }),
       filters: [{ type: "contract", contractIds: [CONTRACT_ID], topics }],
       limit: 200,
     });
@@ -409,3 +409,11 @@ export const DEMO_PAID_POOL: Pool = {
   status: "paid",
   claimed: true,
 };
+
+/** Organiser claim-code memory: this browser only, keyed by pool id. */
+export function saveClaimCode(poolId: string, code: string) {
+  try { window.localStorage.setItem(`cuota-claim-code-${poolId}`, code); } catch {}
+}
+export function loadClaimCode(poolId: string): string | null {
+  try { return window.localStorage.getItem(`cuota-claim-code-${poolId}`); } catch { return null; }
+}

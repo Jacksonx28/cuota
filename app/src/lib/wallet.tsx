@@ -92,21 +92,38 @@ function freighterSigner(address: string): Signer {
         process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org",
       );
       const latest = await server.getLatestLedger();
-      entry
-        .credentials()
-        .address()
-        .signatureExpirationLedger(latest.sequence + 100);
-      const res = await freighter.signAuthEntry(entry.toXDR("base64"), {
+      const cred = entry.credentials;
+      if (cred.type !== "sorobanCredentialsAddress")
+        throw new Error("Unexpected authorisation type from the network.");
+      const withExpiry = new S.xdr.SorobanAuthorizationEntry({
+        credentials: S.xdr.SorobanCredentials.sorobanCredentialsAddress(
+          new S.xdr.SorobanAddressCredentials({
+            address: cred.address.address,
+            nonce: cred.address.nonce,
+            signatureExpirationLedger: latest.sequence + 100,
+            signature: cred.address.signature,
+          }),
+        ),
+        rootInvocation: entry.rootInvocation,
+      });
+      const res = await freighter.signAuthEntry(withExpiry.toXDR("base64"), {
         networkPassphrase: NETWORK_PASSPHRASE,
         address,
       });
       if (res.error || !res.signedAuthEntry)
         throw new Error("Freighter did not sign the authorisation. Approve the request and try again.");
-      entry
-        .credentials()
-        .address()
-        .signature(S.xdr.ScVal.scvBytes(Buffer.from(res.signedAuthEntry)));
-      return entry.toXDR("base64");
+      const signed = new S.xdr.SorobanAuthorizationEntry({
+        credentials: S.xdr.SorobanCredentials.sorobanCredentialsAddress(
+          new S.xdr.SorobanAddressCredentials({
+            address: cred.address.address,
+            nonce: cred.address.nonce,
+            signatureExpirationLedger: latest.sequence + 100,
+            signature: S.xdr.ScVal.scvBytes(Buffer.from(res.signedAuthEntry)),
+          }),
+        ),
+        rootInvocation: entry.rootInvocation,
+      });
+      return signed.toXDR("base64");
     },
   };
 }

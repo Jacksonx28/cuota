@@ -107,7 +107,7 @@ export async function POST(req: Request) {
 
   const beneficiaryKp = S.Keypair.fromPublicKey(pool.beneficiary);
   const beneficiarySigned = tx.signatures.some((sig) =>
-    beneficiaryKp.verify(tx.hash(), sig.signature()),
+    beneficiaryKp.verify(tx.hash(), sig.signature),
   );
   if (!beneficiarySigned)
     return jsonError("The beneficiary has not signed this transaction.", 403);

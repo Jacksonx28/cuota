@@ -1,0 +1,22 @@
+{
+  "network": "testnet",
+  "startedAt": "2026-12-16T00:55:55.507Z",
+  "tokenId": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+  "txs": {
+    "upload_wasm": "a7dce3d04dcf322026e06ea287f1f73b3e69ec9ef1c0e84d2bb0bf5da566fc71",
+    "deploy_cuota": "6c1555f621de47bd6bfe400fd0846559bcf15ceed44b34754d977a546085037c",
+    "create_pool": "5e18b247717237a3c461c8dbed6bb46c06f5b7f9de67733267136632fd610178",
+    "contribute": "9712149f91d1bb3c77e8761814b2fd2878ef7f47164ba301d20e9385ed4177bc",
+    "rotate_claim_code": "7a335a2930ed65472716b99875962c723f16bde4acd0ab666e844518ee85413a",
+    "claim_new_code": "26879aa0289c547de7048397ed778cf1e32f0784e02d5a4a3ee34d35ee6f2fe3",
+    "create_pool_refund": "6e6512021abc9cb9a86f9e61665e7532cae5cb7b0134f83ecc1f30babb9dbd2e",
+    "contribute_refund_pool": "23fddf80ea69e3aea500df348f115d90c4911560b47b57f248c6d7fabe7dc2ef",
+    "refund": "c0bcc1b638ceb931f5362c8dcb606a0b4f149f201f5a5560f62fc55096f88db8"
+  },
+  "contractId": "CCU7FMRR5VNOX6Z3PA6UXBHJHH7ISHP3LIMXLBUESY2GSDMZD3UNRFLW",
+  "wrongCodeRejected": true,
+  "oldCodeRejectedAfterRotate": true,
+  "claimedAmount": "600000000",
+  "refundAmount": "50000000",
+  "finishedAt": "2026-12-16T00:58:18.468Z"
+}

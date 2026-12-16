@@ -9,7 +9,7 @@ import {
   faHandHoldingHeart,
 } from "@fortawesome/free-solid-svg-icons";
 import Link from "next/link";
-import { Pool, generateClaimCode } from "@/lib/cuota";
+import { Pool, generateClaimCode, saveClaimCode } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { createPool, fundMatch } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
@@ -107,6 +107,7 @@ export default function CreatePage() {
       setTxState({ phase: "done", label: "", result: res });
       return;
     }
+    saveClaimCode(String(res.poolId), claimCode);
     const pool: Pool = {
       id: String(res.poolId),
       title: title.trim(),
