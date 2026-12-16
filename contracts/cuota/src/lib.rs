@@ -22,13 +22,15 @@
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, token, Address, Bytes, BytesN, Env,
-    String, Symbol,
+    String, Symbol, Vec,
 };
 
 /// Extend storage TTL when remaining life drops below ~5.8 days of ledgers,
 /// out to ~29 days. Applied on hot paths (instance + pool + contribution).
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND_TO: u32 = 500_000;
+/// Contributor exit delay: 48 hours unless other contributors vote to waive.
+pub const WITHDRAWAL_DELAY_SECS: u64 = 48 * 3600;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -50,6 +52,12 @@ pub enum Error {
     InvalidMatch = 14,
     Overflow = 15,
     WrongOrganizer = 16,
+    PoolCancelled = 17,
+    CancelNotAvailable = 18,
+    NoWithdrawalRequest = 19,
+    WithdrawalNotEligible = 20,
+    ExitVoidTargetMet = 21,
+    InvalidVoter = 22,
 }
 
 #[contracttype]
@@ -73,6 +81,7 @@ pub struct Pool {
     /// Sum of non-match contributions (refunds are tracked per contributor).
     pub total_contributed: i128,
     pub claimed: bool,
+    pub cancelled: bool,
     // --- conditional matching tranche (all zero/None until fund_match) ---
     pub matcher: Option<Address>,
     pub match_amount: i128,
@@ -81,6 +90,8 @@ pub struct Pool {
     pub match_deadline: u64,
     pub match_unlocked: bool,
     pub match_refunded: bool,
+    /// Distinct contributors, for withdrawal vote denominators.
+    pub contributors: Vec<Address>,
 }
 
 #[contracttype]
@@ -89,6 +100,8 @@ enum DataKey {
     PoolCount,
     Pool(u64),
     Contribution(u64, Address),
+    WithdrawalRequest(u64, Address),
+    WithdrawalVote(u64, Address, Address),
 }
 
 #[contract]
@@ -145,12 +158,14 @@ impl Cuota {
             created_at: env.ledger().timestamp(),
             total_contributed: 0,
             claimed: false,
+            cancelled: false,
             matcher: None,
             match_amount: 0,
             match_threshold: 0,
             match_deadline: 0,
             match_unlocked: false,
             match_refunded: false,
+            contributors: Vec::new(&env),
         };
         save_pool(&env, pool_id, &pool);
 
@@ -178,6 +193,9 @@ impl Cuota {
     ) -> Result<(), Error> {
         matcher.require_auth();
         let mut pool = load_pool(&env, pool_id)?;
+        if pool.cancelled {
+            return Err(Error::PoolCancelled);
+        }
         if pool.claimed {
             return Err(Error::AlreadyClaimed);
         }
@@ -231,6 +249,9 @@ impl Cuota {
             return Err(Error::InvalidAmount);
         }
         let mut pool = load_pool(&env, pool_id)?;
+        if pool.cancelled {
+            return Err(Error::PoolCancelled);
+        }
         if pool.claimed {
             return Err(Error::AlreadyClaimed);
         }
@@ -245,6 +266,9 @@ impl Cuota {
             .total_contributed
             .checked_add(amount)
             .ok_or(Error::Overflow)?;
+        if previous == 0 && !pool.contributors.contains(&contributor) {
+            pool.contributors.push_back(contributor.clone());
+        }
 
         // Effects before interaction.
         env.storage().persistent().set(&key, &new_contribution);
@@ -286,6 +310,9 @@ impl Cuota {
         claim_code: Bytes,
     ) -> Result<i128, Error> {
         let mut pool = load_pool(&env, pool_id)?;
+        if pool.cancelled {
+            return Err(Error::PoolCancelled);
+        }
         if pool.claimed {
             return Err(Error::AlreadyClaimed);
         }
@@ -334,6 +361,9 @@ impl Cuota {
             return Err(Error::WrongOrganizer);
         }
         organizer.require_auth();
+        if pool.cancelled {
+            return Err(Error::PoolCancelled);
+        }
         if pool.claimed {
             return Err(Error::AlreadyClaimed);
         }
@@ -349,6 +379,134 @@ impl Cuota {
         Ok(())
     }
 
+    /// Cancel a pool before its target is met. Organiser-only; the
+    /// organiser receives nothing. After cancel, contributions and
+    /// claim are blocked and every contributor and the matcher can be
+    /// refunded pull-based via `refund` / `match_refund`, idempotently.
+    /// Cannot cancel after the target is met or after claim: at that
+    /// point the money belongs to the beneficiary's claim path.
+    pub fn cancel_pool(env: Env, pool_id: u64, organizer: Address) -> Result<(), Error> {
+        let mut pool = load_pool(&env, pool_id)?;
+        if organizer != pool.organizer {
+            return Err(Error::WrongOrganizer);
+        }
+        organizer.require_auth();
+        if pool.cancelled {
+            return Err(Error::PoolCancelled);
+        }
+        if pool.claimed {
+            return Err(Error::AlreadyClaimed);
+        }
+        if effective_total(&pool) >= pool.target {
+            return Err(Error::CancelNotAvailable);
+        }
+        pool.cancelled = true;
+        save_pool(&env, pool_id, &pool);
+        env.events().publish(
+            (Symbol::new(&env, "cancel"), pool_id),
+            (organizer,),
+        );
+        Ok(())
+    }
+
+
+    /// Request to exit: records the request time. The contributor may
+    /// withdraw after WITHDRAWAL_DELAY_SECS, or sooner if a majority of
+    /// the other contributors vote to waive the delay. Exit auto-voids
+    /// if the target is met: at that point the money is the
+    /// beneficiary's claim path, not an exit path. Idempotent: a repeat
+    /// request keeps the original timestamp.
+    pub fn request_withdrawal(env: Env, pool_id: u64, contributor: Address) -> Result<u64, Error> {
+        contributor.require_auth();
+        let pool = load_pool(&env, pool_id)?;
+        if pool.cancelled { return Err(Error::PoolCancelled); }
+        if pool.claimed { return Err(Error::AlreadyClaimed); }
+        if effective_total(&pool) >= pool.target { return Err(Error::ExitVoidTargetMet); }
+        let amount: i128 = env.storage().persistent()
+            .get(&DataKey::Contribution(pool_id, contributor.clone())).unwrap_or(0);
+        if amount <= 0 { return Err(Error::InvalidAmount); }
+        let key = DataKey::WithdrawalRequest(pool_id, contributor.clone());
+        if let Some(existing) = env.storage().persistent().get::<_, u64>(&key) {
+            return Ok(existing);
+        }
+        let now = env.ledger().timestamp();
+        env.storage().persistent().set(&key, &now);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.events().publish((Symbol::new(&env, "withdraw_request"), pool_id), (contributor, now));
+        Ok(now)
+    }
+
+    pub fn cancel_withdrawal_request(env: Env, pool_id: u64, contributor: Address) -> Result<(), Error> {
+        contributor.require_auth();
+        load_pool(&env, pool_id)?;
+        env.storage().persistent().remove(&DataKey::WithdrawalRequest(pool_id, contributor.clone()));
+        env.events().publish((Symbol::new(&env, "withdraw_cancel"), pool_id), (contributor,));
+        Ok(())
+    }
+
+    /// Vote to waive another contributor's exit delay. One vote per
+    /// contributor address; voter must currently hold a contribution
+    /// and cannot vote on their own exit.
+    pub fn approve_withdrawal(env: Env, pool_id: u64, contributor: Address, voter: Address) -> Result<u32, Error> {
+        voter.require_auth();
+        load_pool(&env, pool_id)?;
+        if voter == contributor { return Err(Error::InvalidVoter); }
+        let voter_amount: i128 = env.storage().persistent()
+            .get(&DataKey::Contribution(pool_id, voter.clone())).unwrap_or(0);
+        if voter_amount <= 0 { return Err(Error::InvalidVoter); }
+        if env.storage().persistent()
+            .get::<_, u64>(&DataKey::WithdrawalRequest(pool_id, contributor.clone())).is_none() {
+            return Err(Error::NoWithdrawalRequest);
+        }
+        let key = DataKey::WithdrawalVote(pool_id, contributor.clone(), voter.clone());
+        env.storage().persistent().set(&key, &true);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        let votes = withdrawal_vote_count(&env, pool_id, &contributor);
+        env.events().publish((Symbol::new(&env, "withdraw_approve"), pool_id), (contributor, voter, votes));
+        Ok(votes)
+    }
+
+    /// Withdraw the exact share once eligible: delay elapsed, or a
+    /// majority of other contributors waived it. A hostile group cannot
+    /// trap a contributor past the delay. Match unlock is recalculated
+    /// on the current non-match total: dropping below threshold
+    /// re-locks an unlocked match until it is crossed again in time.
+    pub fn withdraw(env: Env, pool_id: u64, contributor: Address) -> Result<i128, Error> {
+        contributor.require_auth();
+        let mut pool = load_pool(&env, pool_id)?;
+        if pool.cancelled { return Err(Error::PoolCancelled); }
+        if pool.claimed { return Err(Error::AlreadyClaimed); }
+        if effective_total(&pool) >= pool.target { return Err(Error::ExitVoidTargetMet); }
+        let req_key = DataKey::WithdrawalRequest(pool_id, contributor.clone());
+        let requested_at: u64 = env.storage().persistent().get(&req_key)
+            .ok_or(Error::NoWithdrawalRequest)?;
+        let now = env.ledger().timestamp();
+        let others = pool.contributors.iter()
+            .filter(|a| *a != contributor)
+            .filter(|a| env.storage().persistent()
+                .get::<_, i128>(&DataKey::Contribution(pool_id, a.clone())).unwrap_or(0) > 0)
+            .count() as u32;
+        let votes = withdrawal_vote_count(&env, pool_id, &contributor);
+        let waived = others > 0 && votes * 2 > others;
+        if now < requested_at + WITHDRAWAL_DELAY_SECS && !waived {
+            return Err(Error::WithdrawalNotEligible);
+        }
+        let key = DataKey::Contribution(pool_id, contributor.clone());
+        let amount: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if amount <= 0 { return Ok(0); }
+        env.storage().persistent().set(&key, &0i128);
+        env.storage().persistent().remove(&req_key);
+        pool.total_contributed -= amount;
+        if pool.match_unlocked && pool.total_contributed < pool.match_threshold {
+            pool.match_unlocked = false;
+        }
+        save_pool(&env, pool_id, &pool);
+        token::Client::new(&env, &pool.token).transfer(
+            &env.current_contract_address(), &contributor, &amount);
+        env.events().publish((Symbol::new(&env, "withdraw"), pool_id), (contributor, amount));
+        Ok(amount)
+    }
+
     /// Refund one contributor after a missed target. Pull-based and
     /// idempotent: anyone may trigger it, funds go only to that contributor,
     /// their recorded contribution is zeroed before transfer, and a repeat
@@ -356,11 +514,16 @@ impl Cuota {
     /// target was met. Returns the amount paid (0 if nothing to refund).
     pub fn refund(env: Env, pool_id: u64, contributor: Address) -> Result<i128, Error> {
         let pool = load_pool(&env, pool_id)?;
-        if pool.claimed || effective_total(&pool) >= pool.target {
+        if pool.claimed {
             return Err(Error::RefundNotAvailable);
         }
-        if env.ledger().timestamp() <= pool.deadline {
-            return Err(Error::RefundNotAvailable);
+        if !pool.cancelled {
+            if effective_total(&pool) >= pool.target {
+                return Err(Error::RefundNotAvailable);
+            }
+            if env.ledger().timestamp() <= pool.deadline {
+                return Err(Error::RefundNotAvailable);
+            }
         }
 
         let key = DataKey::Contribution(pool_id, contributor.clone());
@@ -399,11 +562,16 @@ impl Cuota {
             Some(m) => m.clone(),
             None => return Ok(0),
         };
-        if pool.match_unlocked || pool.match_refunded || pool.match_amount == 0 {
+        if pool.match_refunded || pool.match_amount == 0 {
             return Ok(0);
         }
-        if env.ledger().timestamp() <= pool.match_deadline {
-            return Err(Error::RefundNotAvailable);
+        if !pool.cancelled {
+            if pool.match_unlocked {
+                return Ok(0);
+            }
+            if env.ledger().timestamp() <= pool.match_deadline {
+                return Err(Error::RefundNotAvailable);
+            }
         }
 
         let amount = pool.match_amount;
@@ -438,6 +606,15 @@ impl Cuota {
             .unwrap_or(0)
     }
 
+    pub fn get_withdrawal_request(env: Env, pool_id: u64, contributor: Address) -> u64 {
+        env.storage().persistent()
+            .get(&DataKey::WithdrawalRequest(pool_id, contributor)).unwrap_or(0)
+    }
+
+    pub fn withdrawal_votes(env: Env, pool_id: u64, contributor: Address) -> u32 {
+        withdrawal_vote_count(&env, pool_id, &contributor)
+    }
+
     pub fn pool_count(env: Env) -> u64 {
         env.storage()
             .instance()
@@ -450,6 +627,16 @@ impl Cuota {
         let pool = load_pool(&env, pool_id)?;
         Ok(effective_total(&pool))
     }
+}
+
+fn withdrawal_vote_count(env: &Env, pool_id: u64, contributor: &Address) -> u32 {
+    let pool = match load_pool(env, pool_id) { Ok(p) => p, Err(_) => return 0 };
+    pool.contributors.iter()
+        .filter(|voter| voter != contributor)
+        .filter(|voter| env.storage().persistent()
+            .get::<_, bool>(&DataKey::WithdrawalVote(pool_id, contributor.clone(), voter.clone()))
+            .unwrap_or(false))
+        .count() as u32
 }
 
 fn effective_total(pool: &Pool) -> i128 {
@@ -830,6 +1017,153 @@ mod test {
         // No rotation after claim.
         let res = client(&s).try_rotate_claim_code(&id, &s.organizer, &new_hash);
         assert_eq!(res, Err(Ok(Error::AlreadyClaimed)));
+    }
+
+    #[test]
+    fn cancel_pool_refunds_everyone_and_blocks_claim() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).fund_match(&id, &s.matcher, &400, &600, &MATCH_DEADLINE);
+        client(&s).contribute(&id, &s.alice, &300);
+        client(&s).contribute(&id, &s.bob, &200);
+        // Non-organiser cannot cancel.
+        let res = client(&s).try_cancel_pool(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::WrongOrganizer)));
+        // Organiser cancels before target: receives nothing.
+        client(&s).cancel_pool(&id, &s.organizer);
+        assert!(client(&s).get_pool(&id).cancelled);
+        assert_eq!(balance(&s, &s.organizer), 10_000);
+        // Contributions and claim blocked.
+        let res = client(&s).try_contribute(&id, &s.alice, &10);
+        assert_eq!(res, Err(Ok(Error::PoolCancelled)));
+        let res = client(&s).try_claim(&id, &s.beneficiary, &code(&s));
+        assert_eq!(res, Err(Ok(Error::PoolCancelled)));
+        // Refunds exact and idempotent, before deadline.
+        assert_eq!(client(&s).refund(&id, &s.alice), 300);
+        assert_eq!(client(&s).refund(&id, &s.alice), 0);
+        assert_eq!(client(&s).refund(&id, &s.bob), 200);
+        assert_eq!(balance(&s, &s.alice), 10_000);
+        assert_eq!(balance(&s, &s.bob), 10_000);
+        // Matcher refunded in full, idempotent.
+        assert_eq!(client(&s).match_refund(&id), 400);
+        assert_eq!(client(&s).match_refund(&id), 0);
+        assert_eq!(balance(&s, &s.matcher), 10_000);
+        assert_eq!(balance(&s, &s.contract_id), 0);
+        // Double cancel rejected.
+        let res = client(&s).try_cancel_pool(&id, &s.organizer);
+        assert_eq!(res, Err(Ok(Error::PoolCancelled)));
+    }
+
+    #[test]
+    fn cancel_after_target_met_or_claim_rejected() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &1_000);
+        let res = client(&s).try_cancel_pool(&id, &s.organizer);
+        assert_eq!(res, Err(Ok(Error::CancelNotAvailable)));
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+        let res = client(&s).try_cancel_pool(&id, &s.organizer);
+        assert_eq!(res, Err(Ok(Error::AlreadyClaimed)));
+    }
+
+    #[test]
+    fn withdrawal_after_delay_hostile_group_cannot_trap() {
+        let s = setup();
+        let id = create(&s, 10_000);
+        client(&s).contribute(&id, &s.alice, &300);
+        client(&s).contribute(&id, &s.bob, &200);
+        // No request yet.
+        let res = client(&s).try_withdraw(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::NoWithdrawalRequest)));
+        let at = client(&s).request_withdrawal(&id, &s.alice);
+        assert_eq!(at, NOW);
+        // Repeat request keeps original timestamp.
+        s.env.ledger().set_timestamp(NOW + 3600);
+        assert_eq!(client(&s).request_withdrawal(&id, &s.alice), NOW);
+        // Too early, no votes: bob refuses to approve.
+        let res = client(&s).try_withdraw(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::WithdrawalNotEligible)));
+        // After 48h the exit cannot be trapped.
+        s.env.ledger().set_timestamp(NOW + WITHDRAWAL_DELAY_SECS);
+        assert_eq!(client(&s).withdraw(&id, &s.alice), 300);
+        assert_eq!(balance(&s, &s.alice), 10_000);
+        assert_eq!(client(&s).get_pool(&id).total_contributed, 200);
+        // Idempotent: request consumed.
+        let res = client(&s).try_withdraw(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::NoWithdrawalRequest)));
+    }
+
+    #[test]
+    fn withdrawal_vote_waiver_majority() {
+        let s = setup();
+        let id = create(&s, 10_000);
+        client(&s).contribute(&id, &s.alice, &300);
+        client(&s).contribute(&id, &s.bob, &200);
+        let carol = Address::generate(&s.env);
+        mint(&s, &carol, 10_000);
+        client(&s).contribute(&id, &carol, &100);
+        client(&s).request_withdrawal(&id, &s.alice);
+        // Self-vote and stranger vote rejected.
+        let res = client(&s).try_approve_withdrawal(&id, &s.alice, &s.alice);
+        assert_eq!(res, Err(Ok(Error::InvalidVoter)));
+        let stranger = Address::generate(&s.env);
+        let res = client(&s).try_approve_withdrawal(&id, &s.alice, &stranger);
+        assert_eq!(res, Err(Ok(Error::InvalidVoter)));
+        // One of two others is not a majority.
+        assert_eq!(client(&s).approve_withdrawal(&id, &s.alice, &s.bob), 1);
+        let res = client(&s).try_withdraw(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::WithdrawalNotEligible)));
+        // Second vote waives the delay immediately.
+        assert_eq!(client(&s).approve_withdrawal(&id, &s.alice, &carol), 2);
+        assert_eq!(client(&s).withdraw(&id, &s.alice), 300);
+        assert_eq!(balance(&s, &s.alice), 10_000);
+    }
+
+    #[test]
+    fn withdrawal_voids_when_target_met_and_cancel_request() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &400);
+        client(&s).request_withdrawal(&id, &s.alice);
+        // Contributor can cancel own request.
+        client(&s).cancel_withdrawal_request(&id, &s.alice);
+        assert_eq!(client(&s).get_withdrawal_request(&id, &s.alice), 0);
+        client(&s).request_withdrawal(&id, &s.alice);
+        // Target met: exit auto-voids even after delay.
+        client(&s).contribute(&id, &s.bob, &600);
+        s.env.ledger().set_timestamp(NOW + WITHDRAWAL_DELAY_SECS + 10);
+        let res = client(&s).try_withdraw(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::ExitVoidTargetMet)));
+        // New requests also void at target.
+        let res = client(&s).try_request_withdrawal(&id, &s.bob);
+        assert_eq!(res, Err(Ok(Error::ExitVoidTargetMet)));
+        // Claim path unaffected.
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+    }
+
+    #[test]
+    fn withdrawal_relocks_match_below_threshold() {
+        let s = setup();
+        // Deadline must outlive the 48h delay for this scenario.
+        let id = client(&s).create_pool(
+            &s.organizer, &s.beneficiary, &s.token_id,
+            &String::from_str(&s.env, "Match exit bill"), &10_000,
+            &(NOW + WITHDRAWAL_DELAY_SECS + 10_000), &claim_hash(&s));
+        client(&s).fund_match(&id, &s.matcher, &400, &600, &(NOW + WITHDRAWAL_DELAY_SECS + 5_000));
+        client(&s).contribute(&id, &s.alice, &400);
+        client(&s).contribute(&id, &s.bob, &200);
+        assert!(client(&s).get_pool(&id).match_unlocked);
+        client(&s).request_withdrawal(&id, &s.alice);
+        s.env.ledger().set_timestamp(NOW + WITHDRAWAL_DELAY_SECS);
+        assert_eq!(client(&s).withdraw(&id, &s.alice), 400);
+        // Non-match total 200 < threshold 600: match re-locks.
+        let pool = client(&s).get_pool(&id);
+        assert!(!pool.match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 200);
+        // Crossing again in time re-unlocks.
+        client(&s).contribute(&id, &s.bob, &400);
+        assert!(client(&s).get_pool(&id).match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 1_000);
     }
 
     #[test]

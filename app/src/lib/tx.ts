@@ -197,6 +197,19 @@ export async function rotateClaimCode(
   ]);
 }
 
+/** Organiser-only cancel before target met. Organiser receives nothing;
+ *  refunds unlock for every contributor and the matcher. */
+export async function cancelPool(
+  signer: Signer,
+  poolId: string,
+): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "cancel_pool", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+  ]);
+}
+
 export async function refundContributor(
   signer: Signer,
   poolId: string,
@@ -413,4 +426,62 @@ export async function fundDemoWallet(signer: Signer): Promise<WriteResult> {
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+export async function requestWithdrawal(signer: Signer, poolId: string): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "request_withdrawal", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+  ]);
+}
+export async function cancelWithdrawalRequest(signer: Signer, poolId: string): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "cancel_withdrawal_request", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+  ]);
+}
+export async function approveWithdrawal(signer: Signer, poolId: string, contributor: string): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "approve_withdrawal", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(contributor).toScVal(),
+    new S.Address(signer.address).toScVal(),
+  ]);
+}
+export async function withdrawShare(signer: Signer, poolId: string): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "withdraw", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+  ]);
+}
+
+/** Read open withdrawal requests + votes for a pool's contributors. */
+export async function fetchWithdrawals(
+  poolId: string,
+  contributors: string[],
+): Promise<Record<string, { requestedAt: number; votes: number }>> {
+  const S = await import("@stellar/stellar-sdk");
+  const { CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL } = await import("@/lib/cuota");
+  const server = new S.rpc.Server(RPC_URL);
+  const contract = new S.Contract(CONTRACT_ID);
+  const source = new S.Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
+  const out: Record<string, { requestedAt: number; votes: number }> = {};
+  for (const who of contributors) {
+    const read = async (method: string) => {
+      const tx = new S.TransactionBuilder(source, { fee: "100", networkPassphrase: NETWORK_PASSPHRASE })
+        .addOperation(contract.call(method, S.nativeToScVal(BigInt(poolId), { type: "u64" }), new S.Address(who).toScVal()))
+        .setTimeout(30).build();
+      const sim = await server.simulateTransaction(tx);
+      if (S.rpc.Api.isSimulationError(sim) || !sim.result) return 0;
+      return Number(S.scValToNative(sim.result.retval) ?? 0);
+    };
+    const requestedAt = await read("get_withdrawal_request").catch(() => 0);
+    if (requestedAt > 0) {
+      out[who] = { requestedAt, votes: await read("withdrawal_votes").catch(() => 0) };
+    }
+  }
+  return out;
 }

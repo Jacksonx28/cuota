@@ -9,10 +9,10 @@
 
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCopy, faCheck, faKey } from "@fortawesome/free-solid-svg-icons";
+import { faCopy, faCheck, faKey, faBan } from "@fortawesome/free-solid-svg-icons";
 import { Pool, generateClaimCode, loadClaimCode, saveClaimCode } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
-import { rotateClaimCode } from "@/lib/tx";
+import { rotateClaimCode, cancelPool } from "@/lib/tx";
 import { TxStatus, TxState } from "@/components/TxStatus";
 
 export function OrganizerPanel({ pool }: { pool: Pool }) {
@@ -20,13 +20,14 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
   const [savedCode, setSavedCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [txState, setTxState] = useState<TxState>({ phase: "idle" });
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const busy = txState.phase === "pending";
 
   useEffect(() => {
     setSavedCode(loadClaimCode(pool.id));
   }, [pool.id]);
 
-  if (pool.isDemo || pool.claimed) return null;
+  if (pool.isDemo || pool.claimed || pool.cancelled) return null;
   if (!signer || signer.address !== pool.organizer) return null;
 
   async function copy(text: string) {
@@ -56,6 +57,22 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
       result,
     });
   }
+
+  async function cancel() {
+    if (!signer) return;
+    setTxState({ phase: "pending", label: "Cancelling this bill…" });
+    const result = await cancelPool(signer, pool.id);
+    setTxState({
+      phase: "done",
+      label: result.ok
+        ? "Bill cancelled. Every contributor and the matcher can now refund in full. You receive nothing."
+        : "",
+      result,
+    });
+    if (result.ok) setTimeout(() => window.location.reload(), 1600);
+  }
+
+  const canCancel = pool.raisedUsdc < pool.targetUsdc;
 
   return (
     <section className="form-card" aria-labelledby="organiser-heading">
@@ -90,6 +107,33 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
       >
         {busy ? "Rotating…" : savedCode ? "Rotate to a new code" : "Issue a new code"}
       </button>
+      {canCancel && (
+        <div style={{ marginTop: 20, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
+          <h3 style={{ marginTop: 0 }}>Cancel this bill</h3>
+          <p className="muted">
+            Cancelling stops contributions and claiming. Every contributor
+            and the matcher refunds in full, and you, the organiser,
+            receive nothing. This cannot be undone, and it is only
+            possible before the target is met.
+          </p>
+          {!confirmCancel ? (
+            <button type="button" className="btn btn-quiet" disabled={busy}
+              onClick={() => setConfirmCancel(true)} style={{ width: "100%" }}>
+              <FontAwesomeIcon icon={faBan} aria-hidden="true" /> Cancel bill
+            </button>
+          ) : (
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={cancel}>
+                {busy ? "Cancelling…" : "Yes, cancel and refund everyone"}
+              </button>
+              <button type="button" className="btn btn-quiet" disabled={busy}
+                onClick={() => setConfirmCancel(false)}>
+                Keep the bill open
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <TxStatus state={txState} />
     </section>
   );

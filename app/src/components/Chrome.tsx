@@ -54,8 +54,11 @@ export function Header() {
           <Link href="/create" aria-current={current("/create")}>
             Start a bill
           </Link>
-          <Link href="/pool/demo" aria-current={current("/pool/demo")}>
-            Demo bill
+          <Link href="/how-it-works" aria-current={current("/how-it-works")}>
+            How it works
+          </Link>
+          <Link href="/my-bills" aria-current={current("/my-bills")}>
+            My bills
           </Link>
           <WalletButton />
         </nav>

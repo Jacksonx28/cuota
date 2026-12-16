@@ -7,6 +7,7 @@ import { Countdown } from "@/components/Countdown";
 import { ContributeForm } from "@/components/ContributeForm";
 import { PoolActions } from "@/components/PoolActions";
 import { OrganizerPanel } from "@/components/OrganizerPanel";
+import { WithdrawalPanel } from "@/components/WithdrawalPanel";
 import { ShareBill } from "@/components/ShareBill";
 import { DEMO_POOL, fetchPool, fmtUsdc } from "@/lib/cuota";
 
@@ -115,6 +116,7 @@ export default async function PoolPage({
           <ContributeForm pool={pool} />
           <PoolActions pool={pool} />
           <OrganizerPanel pool={pool} />
+          <WithdrawalPanel pool={pool} />
           <ShareBill pool={pool} />
         </div>
       </div>

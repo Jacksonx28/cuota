@@ -25,7 +25,7 @@ export function PoolActions({ pool }: { pool: Pool }) {
   const [txState, setTxState] = useState<TxState>({ phase: "idle" });
   const busy = txState.phase === "pending";
   const now = Math.floor(Date.now() / 1000);
-  const missed = !pool.claimed && pool.raisedUsdc < pool.targetUsdc && now > pool.deadline;
+  const missed = !pool.claimed && (pool.cancelled === true || (pool.raisedUsdc < pool.targetUsdc && now > pool.deadline));
   const refunded = refundedAddresses(pool.events);
   const contributors = [...new Set(pool.contributions.map((c) => c.address))];
   const showMatchForm = !pool.matching && !pool.claimed && now <= pool.deadline;

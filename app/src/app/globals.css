@@ -212,6 +212,7 @@ a:hover { color: var(--text); }
 }
 .stamp-paid { color: var(--amber-text); }
 .stamp-refunded { color: var(--terracotta); }
+.stamp-cancelled { color: var(--terracotta); }
 .stamp-match { color: var(--amber-text); font-size: 15px; top: auto; }
 
 /* ---------- sections ---------- */

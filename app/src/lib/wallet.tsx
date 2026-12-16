@@ -41,6 +41,14 @@ interface WalletState {
 
 const WalletContext = createContext<WalletState | null>(null);
 const DEMO_KEY_STORAGE = "cuota-demo-secret-testnet";
+const SESSION_STORAGE = "cuota-wallet-session";
+
+function rememberSession(mode: SignerMode, address: string) {
+  try { window.localStorage.setItem(SESSION_STORAGE, JSON.stringify({ mode, address })); } catch {}
+}
+function forgetSession() {
+  try { window.localStorage.removeItem(SESSION_STORAGE); } catch {}
+}
 
 async function demoSignerFromSecret(secret: string): Promise<Signer> {
   const S = await import("@stellar/stellar-sdk");
@@ -134,12 +142,35 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(DEMO_KEY_STORAGE);
-    if (saved) {
-      demoSignerFromSecret(saved)
-        .then(setSigner)
-        .catch(() => window.localStorage.removeItem(DEMO_KEY_STORAGE));
-    }
+    // Restore the previous session silently on refresh. Freighter:
+    // isAllowed + getAddress never prompt when access was granted
+    // before. Demo: rebuild from the stored testnet secret. Only an
+    // explicit disconnect clears the session.
+    let cancelled = false;
+    (async () => {
+      try {
+        const raw = window.localStorage.getItem(SESSION_STORAGE);
+        if (!raw) return;
+        const session = JSON.parse(raw) as { mode?: string; address?: string };
+        if (session.mode === "freighter") {
+          const freighter = await import("@stellar/freighter-api");
+          const allowed = await freighter.isAllowed();
+          if (!allowed.isAllowed) return;
+          const res = await freighter.getAddress();
+          if (res.error || !res.address || cancelled) return;
+          setSigner(freighterSigner(res.address));
+          rememberSession("freighter", res.address);
+        } else if (session.mode === "demo") {
+          const saved = window.localStorage.getItem(DEMO_KEY_STORAGE);
+          if (!saved) return;
+          const restored = await demoSignerFromSecret(saved);
+          if (!cancelled) setSigner(restored);
+        }
+      } catch {
+        // Locked extension or stale storage: stay disconnected quietly.
+      }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   const connectFreighter = useCallback(async () => {
@@ -165,6 +196,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         address = res.address;
       }
       setSigner(freighterSigner(address));
+      rememberSession("freighter", address);
     } catch {
       setNote("Freighter was not found in this browser. Use the demo wallet instead, it takes one tap.");
     } finally {
@@ -182,7 +214,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         secret = S.Keypair.random().secret();
         window.localStorage.setItem(DEMO_KEY_STORAGE, secret);
       }
-      setSigner(await demoSignerFromSecret(secret));
+      const demo = await demoSignerFromSecret(secret);
+      setSigner(demo);
+      rememberSession("demo", demo.address);
     } finally {
       setBusy(false);
     }
@@ -193,6 +227,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       const s = await demoSignerFromSecret(secret.trim());
       window.localStorage.setItem(DEMO_KEY_STORAGE, secret.trim());
       setSigner(s);
+      rememberSession("demo", s.address);
       setNote(null);
       return true;
     } catch {
@@ -204,6 +239,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const disconnect = useCallback(() => {
     setSigner(null);
     setNote(null);
+    forgetSession();
   }, []);
 
   const value = useMemo(

@@ -14,7 +14,7 @@ export const HORIZON_URL =
 /** Deployed testnet contract (Phase 1 proof); env can override. */
 export const CONTRACT_ID =
   process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
-  "CCU7FMRR5VNOX6Z3PA6UXBHJHH7ISHP3LIMXLBUESY2GSDMZD3UNRFLW";
+  "CAVUMRCNQ7NZW4UTQZG5L7QDQSFIQHSK2X6VTA43HUNH2YPCTP3HXLG3";
 /** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
 export const TOKEN_ID =
   process.env.NEXT_PUBLIC_TOKEN_ID ??
@@ -25,7 +25,7 @@ export const EXPLORER_ACCOUNT =
   "https://stellar.expert/explorer/testnet/account";
 export const DECIMALS = 10_000_000n;
 
-export type PoolStatus = "open" | "funded" | "paid" | "refunded" | "expired";
+export type PoolStatus = "open" | "funded" | "paid" | "refunded" | "expired" | "cancelled";
 
 export interface Contribution {
   label: string;
@@ -44,7 +44,13 @@ export interface PoolEvent {
     | "match_unlock"
     | "match_refund"
     | "claim"
-    | "refund";
+    | "refund"
+    | "cancel"
+    | "rotate_code"
+    | "withdraw_request"
+    | "withdraw_approve"
+    | "withdraw"
+    | "withdraw_cancel";
   address?: string;
   amountUsdc?: number;
   txHash: string;
@@ -67,6 +73,7 @@ export interface Pool {
   deadline: number;
   status: PoolStatus;
   claimed: boolean;
+  cancelled?: boolean;
   contributions: Contribution[];
   events: PoolEvent[];
   matching?: {
@@ -106,7 +113,13 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   9: "The target has not been reached yet, so the bill cannot be claimed.",
   10: "Only the named beneficiary can claim this bill. Not the organiser, not anyone else.",
   11: "That claim code does not match this bill. Check it and try again.",
-  16: "Only the organiser of this bill can rotate its claim code.",
+  16: "Only the organiser of this bill can do that.",
+  17: "This bill was cancelled by its organiser. Contributions are refundable.",
+  18: "This bill cannot be cancelled now. The target has been met, so the money belongs to the beneficiary claim path.",
+  19: "No withdrawal request is open for that contributor.",
+  20: "Withdrawal is not eligible yet. Wait for the 48 hour delay, or get a majority of the other contributors to approve.",
+  21: "The target has been met, so exits are void. The money now belongs to the beneficiary claim path.",
+  22: "Only another contributor to this bill can vote on that exit.",
   12: "Refunds are not available for this bill right now.",
   13: "This bill already has a matching pledge.",
   14: "The matching terms are not valid. Check the amount, threshold, and match deadline.",
@@ -278,8 +291,11 @@ function mapPool(id: string, raw: Record<string, unknown>): Pool {
   const target = num(raw.target);
   const deadline = Number(raw.deadline ?? 0);
   const claimed = raw.claimed === true;
+  const cancelled = raw.cancelled === true;
   const status: PoolStatus = claimed
     ? "paid"
+    : cancelled
+      ? "cancelled"
     : raised >= target && target > 0
       ? "funded"
       : deadline > 0 && deadline < Math.floor(Date.now() / 1000)
@@ -298,6 +314,7 @@ function mapPool(id: string, raw: Record<string, unknown>): Pool {
     deadline,
     status,
     claimed,
+    cancelled,
     createdAt: Number(raw.created_at ?? 0) || undefined,
     contributions: [],
     events: [],
@@ -435,4 +452,56 @@ export function saveClaimCode(poolId: string, code: string) {
 }
 export function loadClaimCode(poolId: string): string | null {
   try { return window.localStorage.getItem(`cuota-claim-code-${poolId}`); } catch { return null; }
+}
+
+export interface MyBill { pool: Pool; roles: string[]; }
+
+/** Bills a wallet touches, from contract events: organiser or
+ *  beneficiary on create, contributor, matcher, claim beneficiary.
+ *  Scans the RPC retention window; newest first, capped. */
+export async function fetchMyBills(address: string): Promise<MyBill[]> {
+  const S = await sdk();
+  const server = new S.rpc.Server(RPC_URL);
+  const latest = await server.getLatestLedger();
+  const startLedger = Math.max(1, latest.sequence - 200_000);
+  const roles = new Map<number, Set<string>>();
+  const add = (id: number, role: string) => {
+    if (!roles.has(id)) roles.set(id, new Set());
+    roles.get(id)!.add(role);
+  };
+  let cursor: string | undefined;
+  for (let page = 0; page < 80; page++) {
+    const res = await server.getEvents({
+      ...(cursor ? { cursor } : { startLedger }),
+      filters: [{ type: "contract", contractIds: [CONTRACT_ID], topics: [["*", "*"]] }],
+      limit: 200,
+    });
+    for (const ev of res.events) {
+      const kind = String(S.scValToNative(ev.topic[0]));
+      const poolId = Number(S.scValToNative(ev.topic[1]));
+      const value = S.scValToNative(ev.value) as unknown[];
+      const first = Array.isArray(value) ? value[0] : undefined;
+      const second = Array.isArray(value) ? value[1] : undefined;
+      if (kind === "create") {
+        if (first === address) add(poolId, "Organiser");
+        if (second === address) add(poolId, "Beneficiary");
+      } else if (first === address) {
+        if (kind === "contribute") add(poolId, "Contributor");
+        else if (kind === "match_funded" || kind === "match_unlock" || kind === "match_refund") add(poolId, "Matcher");
+        else if (kind === "claim") add(poolId, "Beneficiary");
+        else if (kind === "refund") add(poolId, "Contributor");
+        else if (kind === "rotate_code" || kind === "cancel") add(poolId, "Organiser");
+      }
+    }
+    if (!res.cursor || res.cursor === cursor) break;
+    cursor = res.cursor;
+    if (res.events.length === 0) break;
+  }
+  const ids = [...roles.keys()].sort((a, b) => b - a).slice(0, 30);
+  const out: MyBill[] = [];
+  for (const id of ids) {
+    const r = await fetchPool(String(id));
+    if (r.ok) out.push({ pool: r.pool, roles: [...roles.get(id)!] });
+  }
+  return out;
 }

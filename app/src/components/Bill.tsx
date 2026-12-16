@@ -13,9 +13,9 @@ import {
   EXPLORER_ACCOUNT,
 } from "@/lib/cuota";
 
-export function Stamp({ kind }: { kind: "paid" | "refunded" | "match" }) {
+export function Stamp({ kind }: { kind: "paid" | "refunded" | "match" | "cancelled" }) {
   const label =
-    kind === "paid" ? "Paid" : kind === "refunded" ? "Refunded" : "Match unlocked";
+    kind === "paid" ? "Paid" : kind === "refunded" ? "Refunded" : kind === "cancelled" ? "Cancelled" : "Match unlocked";
   return (
     <span className={`stamp stamp-${kind}`} aria-label={`Status stamp: ${label}`}>
       {label}
@@ -43,6 +43,7 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
       />
       {showStamp && pool.status === "paid" && <Stamp kind="paid" />}
       {showStamp && pool.status === "refunded" && <Stamp kind="refunded" />}
+      {showStamp && pool.status === "cancelled" && <Stamp kind="cancelled" />}
 
       <div className="bill-head">
         <div>
