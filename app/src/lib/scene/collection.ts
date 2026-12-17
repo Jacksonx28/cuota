@@ -30,22 +30,13 @@ export function createCollection(canvas: HTMLCanvasElement) {
     const m = new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,radius), material);
     m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
   }
-  function label(parent: THREE.Object3D, text: string, x: number, y: number, z: number, width: number, color = "#0d1d42", bg = "#ffffff", tilt = 0) {
-    const c = document.createElement("canvas"); c.width = 1024; c.height = 320;
-    const ctx = c.getContext("2d")!;
-    // High-contrast plate so the words read at phone size, not just desktop.
-    ctx.fillStyle = bg;
-    ctx.beginPath(); ctx.roundRect(6,6,1012,308,44); ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth = 10; ctx.stroke();
-    ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    let size = 168;
-    ctx.font = `800 ${size}px Arial`;
-    while (ctx.measureText(text).width > 930 && size > 60) { size -= 8; ctx.font = `800 ${size}px Arial`; }
-    ctx.fillText(text,512,166);
+  function label(parent: THREE.Object3D, text: string, x: number, y: number, z: number, width: number, color = "#0d1d42", bg = "#f4f0e6") {
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 256;
+    const ctx = c.getContext("2d")!; ctx.fillStyle = bg; ctx.fillRect(0,0,1024,256);
+    ctx.fillStyle = color; ctx.font = "800 86px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text,512,128,950);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; textures.push(t);
-    const m = new THREE.MeshBasicMaterial({ map: t, transparent: true }); materials.push(m);
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(width,width*320/1024),m);
-    plane.position.set(x,y,z); plane.rotation.x = tilt; parent.add(plane); return plane;
+    const m = new THREE.MeshBasicMaterial({ map: t }); materials.push(m);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(width,width/4),m); plane.position.set(x,y,z); parent.add(plane); return plane;
   }
   // An architectural tabletop with engraved routes and raised destinations.
   box(world,0,-0.25,0,10,0.4,6.3,chalk,0.18);
@@ -59,16 +50,16 @@ export function createCollection(canvas: HTMLCanvasElement) {
   const dial = new THREE.Mesh(new THREE.TorusGeometry(.3,.055,12,48),silver); dial.position.set(.95,0,.12); door.add(dial);
   for (let i=0;i<3;i++) { const spoke = box(door,.95,0,.15,.06,.55,.06,silver,.02); spoke.rotation.z=i*Math.PI/3; }
   box(vault,0,2.01,0,1.15,.035,.16,dark,.01);
-  label(vault,"cuota",0,1.63,1.08,1.35,"#ffffff","#244bcd");
-  label(world,"LOCKED COLLECTION",0,.3,1.72,2.7,"#0d1d42","#ffffff",-.38);
+  label(vault,"cuota",0,1.63,1.08,1.1,"#ffffff","#244bcd");
+  label(world,"LOCKED COLLECTION",0,.2,1.65,2.2);
   const paper = new THREE.Group(); paper.position.set(-3.15,.15,0); paper.rotation.x=-.17; paper.rotation.z=.07; world.add(paper);
   box(paper,0,1,0,2.04,2.65,.09,chalk,.03);
-  label(paper,"THE BILL",0,2.02,.06,1.85);
-  label(paper,"Mama’s care",0,1.52,.06,1.92);
-  label(paper,"600 USDC",0,.98,.06,1.75,"#1d3fae");
+  label(paper,"THE BILL",0,2.05,.06,1.65);
+  label(paper,"Mama’s care",0,1.6,.06,1.75);
+  label(paper,"600 USDC",0,1.02,.06,1.55,"#244bcd");
   for(let i=0;i<3;i++) box(paper,-.1,.58-i*.2,.06,1.35,.025,.02,silver,.006);
   box(paper,0,2.38,.065,.65,.18,.07,brass,.03);
-  label(world,"ONE SHARED PURPOSE",-3.15,.3,1.72,2.7,"#0d1d42","#ffffff",-.38);
+  label(world,"ONE SHARED PURPOSE",-3.15,.2,1.65,2.25);
   const hospital = new THREE.Group(); hospital.position.set(3.15,0,-.2); world.add(hospital);
   box(hospital,0,.88,0,1.9,1.65,1.7,chalk,.08);
   box(hospital,0,1.78,0,2.12,.17,1.92,blue);
@@ -76,7 +67,7 @@ export function createCollection(canvas: HTMLCanvasElement) {
   box(hospital,0,1.37,.9,.13,.43,.06,blue,.01);
   box(hospital,0,1.37,.91,.43,.13,.06,blue,.01);
   for (const x of [-.62,.62]) for(const y of [.47,1.13]) box(hospital,x,y,.87,.32,.4,.055,silver,.015);
-  label(world,"NAMED BENEFICIARY",3.15,.3,1.72,2.7,"#0d1d42","#ffffff",-.38);
+  label(world,"NAMED BENEFICIARY",3.15,.2,1.65,2.3);
   // Route studs make motion readable without floating interface cards.
   for (let x=-2.1;x<=2.2;x+=.22) box(world,x,.04,2.15,.09,.035,.09,silver,.015);
   const coins: THREE.Group[] = [];
@@ -112,12 +103,11 @@ export function createCollection(canvas: HTMLCanvasElement) {
     world.rotation.y=-.15+collect*.12+pointerX*.07;
     world.rotation.x=pointerY*.025;
     const narrow=width/height<1.2;
-    camera.position.set(4.4-p*2.5,8-p*.7,narrow?16.5:15.4);
+    camera.position.set(4.4-p*2.5,8-p*.7,narrow?19:15.4);
     camera.fov=narrow?39:32;
     camera.aspect=width/height;
-    // Closer on small portrait canvases so the labels stay readable;
-    // the tabletop edges may crop slightly, the words may not.
-    if(width/height<.8) camera.position.z=20;
+    // Preserve the entire tabletop on small portrait canvases.
+    if(width/height<.8) camera.position.z=24;
     camera.lookAt(0,.3,0); camera.updateProjectionMatrix(); renderer.render(scene,camera);
   }
   function resize(w:number,h:number) {width=w;height=h;renderer.setSize(w,h,false);}
