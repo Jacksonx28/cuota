@@ -173,6 +173,77 @@ async function sdk(): Promise<Sdk> {
   return import("@stellar/stellar-sdk");
 }
 
+/**
+ * Soroban RPC retains a rolling window of ledgers (120,960 on testnet at
+ * last check). Asking getEvents for a startLedger older than that window
+ * is a hard error, not an empty page, so every scan clamps inside it.
+ * Keep a safety margin under the known retention, and if the RPC still
+ * rejects the range, parse its stated minimum and retry from there.
+ */
+export const RPC_RETENTION_LEDGERS = 110_000;
+
+export function clampStartLedger(latest: number, wantedBack: number): number {
+  return Math.max(1, latest - Math.min(wantedBack, RPC_RETENTION_LEDGERS));
+}
+
+/** The RPC range error names the oldest ledger it still holds. */
+export function retentionFloorFromError(err: unknown): number | null {
+  const m = String((err as Error)?.message ?? err).match(
+    /startLedger must be within the ledger range: (\d+) - (\d+)/,
+  );
+  return m ? Number(m[1]) : null;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Retry a read with backoff and a per-attempt timeout. Reads only:
+ *  never wrap a submission in this, a retried write could double-send. */
+export async function rpcRead<T>(
+  label: string,
+  fn: () => Promise<T>,
+  attempts = 3,
+): Promise<T> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await Promise.race([
+        fn(),
+        sleep(12_000).then(() => {
+          throw new Error(`${label} timed out after 12s`);
+        }),
+      ]);
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[cuota] ${label} attempt ${i + 1}/${attempts} failed:`, err);
+      if (i < attempts - 1) await sleep(500 * 2 ** i);
+    }
+  }
+  throw lastErr;
+}
+
+/** getEvents first page, self-healing if the start ledger aged out of
+ *  the retention window between getLatestLedger and the scan. */
+async function firstEventsPage(
+  server: InstanceType<Sdk["rpc"]["Server"]>,
+  startLedger: number,
+  filters: Parameters<InstanceType<Sdk["rpc"]["Server"]>["getEvents"]>[0]["filters"],
+) {
+  try {
+    return await rpcRead("getEvents", () =>
+      server.getEvents({ startLedger, filters, limit: 200 }),
+    );
+  } catch (err) {
+    const floor = retentionFloorFromError(err);
+    if (floor === null || floor <= startLedger) throw err;
+    console.warn(
+      `[cuota] startLedger ${startLedger} before retention floor ${floor}; rescanning from floor`,
+    );
+    return rpcRead("getEvents", () =>
+      server.getEvents({ startLedger: floor, filters, limit: 200 }),
+    );
+  }
+}
+
 export async function fetchPool(id: string): Promise<PoolResult> {
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId < 0) {
@@ -199,7 +270,9 @@ export async function fetchPool(id: string): Promise<PoolResult> {
       )
       .setTimeout(30)
       .build();
-    const sim = await server.simulateTransaction(tx);
+    const sim = await rpcRead("get_pool simulation", () =>
+      server.simulateTransaction(tx),
+    );
     if (S.rpc.Api.isSimulationError(sim) || !sim.result) {
       return {
         ok: false,
@@ -240,7 +313,8 @@ export async function fetchPool(id: string): Promise<PoolResult> {
       pool.status = "refunded";
     }
     return { ok: true, pool };
-  } catch {
+  } catch (err) {
+    console.warn("[cuota] fetchPool failed after retries:", err);
     return {
       ok: false,
       reason: "chain-unreachable",
@@ -267,25 +341,27 @@ export async function fetchPoolEvents(
 ): Promise<PoolEvent[]> {
   const S = await sdk();
   const server = new S.rpc.Server(RPC_URL);
-  const latest = await server.getLatestLedger();
+  const latest = await rpcRead("getLatestLedger", () => server.getLatestLedger());
   // Each getEvents page scans only a few thousand ledgers, so start near
   // the pool's creation ledger (estimated from created_at, ~5.5s/ledger)
   // instead of scanning the whole retention window.
   const ageLedgers = createdAt
     ? Math.ceil((Date.now() / 1000 - createdAt) / 5.5) + 2_000
     : 20_000;
-  const startLedger = Math.max(1, latest.sequence - Math.min(ageLedgers, 200_000));
+  const startLedger = clampStartLedger(latest.sequence, ageLedgers);
   // Wildcard first topic: every Cuota event carries (kind, pool_id), and
   // the RPC allows at most 5 topic filters, so match on pool_id alone.
   const topics = [["*", S.nativeToScVal(poolId, { type: "u64" }).toXDR("base64")]];
   const out: PoolEvent[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < 60; page++) {
-    const res = await server.getEvents({
-      ...(cursor ? { cursor } : { startLedger }),
-      filters: [{ type: "contract", contractIds: [CONTRACT_ID], topics }],
-      limit: 200,
-    });
+    const filters = [{ type: "contract" as const, contractIds: [CONTRACT_ID], topics }];
+    const pageCursor = cursor;
+    const res = pageCursor
+      ? await rpcRead("getEvents page", () =>
+          server.getEvents({ cursor: pageCursor, filters, limit: 200 }),
+        )
+      : await firstEventsPage(server, startLedger, filters);
     for (const ev of res.events) {
       const kind = String(S.scValToNative(ev.topic[0])) as PoolEvent["kind"];
       const value = S.scValToNative(ev.value) as unknown[];
@@ -310,10 +386,10 @@ export async function fetchPoolEvents(
         at: ev.ledgerClosedAt,
       });
     }
+    // Each page scans ~10k ledgers and empty pages are normal before
+    // the pool's first event. Only a repeating cursor means the end.
     if (!res.cursor || res.cursor === cursor) break;
     cursor = res.cursor;
-    // Past the newest event for this pool, further pages are empty.
-    if (out.length > 0 && res.events.length === 0) break;
   }
   return out;
 }
@@ -537,8 +613,10 @@ export interface MyBill { pool: Pool; roles: string[]; }
 export async function fetchMyBills(address: string): Promise<MyBill[]> {
   const S = await sdk();
   const server = new S.rpc.Server(RPC_URL);
-  const latest = await server.getLatestLedger();
-  const startLedger = Math.max(1, latest.sequence - 200_000);
+  const latest = await rpcRead("getLatestLedger", () => server.getLatestLedger());
+  // Scan the widest window the RPC still retains. Asking for more than
+  // retention (the old 200,000) errors outright and reads as an outage.
+  const startLedger = clampStartLedger(latest.sequence, RPC_RETENTION_LEDGERS);
   const roles = new Map<number, Set<string>>();
   const add = (id: number, role: string) => {
     if (!roles.has(id)) roles.set(id, new Set());
@@ -546,11 +624,15 @@ export async function fetchMyBills(address: string): Promise<MyBill[]> {
   };
   let cursor: string | undefined;
   for (let page = 0; page < 80; page++) {
-    const res = await server.getEvents({
-      ...(cursor ? { cursor } : { startLedger }),
-      filters: [{ type: "contract", contractIds: [CONTRACT_ID], topics: [["*", "*"]] }],
-      limit: 200,
-    });
+    const filters = [
+      { type: "contract" as const, contractIds: [CONTRACT_ID], topics: [["*", "*"]] },
+    ];
+    const pageCursor = cursor;
+    const res = pageCursor
+      ? await rpcRead("getEvents page", () =>
+          server.getEvents({ cursor: pageCursor, filters, limit: 200 }),
+        )
+      : await firstEventsPage(server, startLedger, filters);
     for (const ev of res.events) {
       const kind = String(S.scValToNative(ev.topic[0]));
       const poolId = Number(S.scValToNative(ev.topic[1]));
@@ -571,15 +653,16 @@ export async function fetchMyBills(address: string): Promise<MyBill[]> {
         else if (kind === "rotate_code" || kind === "cancel") add(poolId, "Organiser");
       }
     }
+    // Empty pages are normal: each page scans ~10k ledgers of the
+    // retention window. Page until the cursor stops moving.
     if (!res.cursor || res.cursor === cursor) break;
     cursor = res.cursor;
-    if (res.events.length === 0) break;
   }
   const ids = [...roles.keys()].sort((a, b) => b - a).slice(0, 30);
+  const pools = await Promise.all(ids.map((id) => fetchPool(String(id))));
   const out: MyBill[] = [];
-  for (const id of ids) {
-    const r = await fetchPool(String(id));
-    if (r.ok) out.push({ pool: r.pool, roles: [...roles.get(id)!] });
-  }
+  pools.forEach((r, i) => {
+    if (r.ok) out.push({ pool: r.pool, roles: [...roles.get(ids[i])!] });
+  });
   return out;
 }

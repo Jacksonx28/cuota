@@ -7,6 +7,9 @@ import {
   faReceipt,
   faWallet,
   faArrowRight,
+  faPlugCircleXmark,
+  faMagnifyingGlass,
+  faRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
 import { fetchMyBills, fmtUsdc, loadClaimCode, type MyBill } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
@@ -20,9 +23,29 @@ const STAMP: Record<string, { label: string; cls: string }> = {
   cancelled: { label: "CANCELLED", cls: "stamp-cancelled" },
 };
 
+const CACHE_PREFIX = "cuota-my-bills-cache-";
+
+/** Last good read for this wallet, so a flaky RPC never blanks the page.
+ *  Shown only while refreshing or after retries fail, always labelled. */
+function loadCachedBills(address: string): MyBill[] | null {
+  try {
+    const raw = window.localStorage.getItem(CACHE_PREFIX + address);
+    return raw ? (JSON.parse(raw) as MyBill[]) : null;
+  } catch {
+    return null;
+  }
+}
+function saveCachedBills(address: string, bills: MyBill[]) {
+  try {
+    window.localStorage.setItem(CACHE_PREFIX + address, JSON.stringify(bills));
+  } catch {}
+}
+
 export default function MyBills() {
   const { signer, connectFreighter, useDemoWallet, busy, note } = useWallet();
   const [bills, setBills] = useState<MyBill[] | null>(null);
+  const [stale, setStale] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("All bills");
   const [search, setSearch] = useState("");
@@ -35,16 +58,33 @@ export default function MyBills() {
     }
     let cancelled = false;
     setError(null);
-    setBills(null);
+    const cached = loadCachedBills(signer.address);
+    if (cached) {
+      setBills(cached);
+      setStale(true);
+    } else {
+      setBills(null);
+      setStale(false);
+    }
+    setRefreshing(true);
     fetchMyBills(signer.address)
       .then((rows) => {
-        if (!cancelled) setBills(rows);
+        if (cancelled) return;
+        setBills(rows);
+        setStale(false);
+        saveCachedBills(signer.address, rows);
       })
-      .catch(() => {
-        if (!cancelled)
+      .catch((err) => {
+        console.warn("[cuota] My bills read failed after retries:", err);
+        if (cancelled) return;
+        // Only a real failure with nothing cached earns the error card.
+        if (!cached)
           setError(
-            "The Stellar testnet RPC is not answering right now. Your bills are safe on chain; try again in a minute.",
+            "We retried the Stellar testnet a few times and it still is not answering. Your bills are safe on chain; nothing here can move money.",
           );
+      })
+      .finally(() => {
+        if (!cancelled) setRefreshing(false);
       });
     return () => {
       cancelled = true;
@@ -93,7 +133,7 @@ export default function MyBills() {
                 Connect a wallet to see your bills. Freighter if you have one,
                 or the labelled demo wallet for a one-tap look.
               </p>
-              <p>
+              <p className="empty-actions">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -130,39 +170,93 @@ export default function MyBills() {
         )}
 
         {signer && error && (
-          <div className="state-card" role="status">
-            <h2>A moment to reconnect.</h2>
-            <p>{error}</p>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setRetry((n) => n + 1)}
-            >
-              Try again
-            </button>
+          <div className="state-card state-card-art" role="status">
+            <div className="state-copy">
+              <span className="state-medallion" aria-hidden="true">
+                <FontAwesomeIcon icon={faPlugCircleXmark} />
+              </span>
+              <span className="eyebrow">CONNECTION PAUSED</span>
+              <h2>A moment to reconnect.</h2>
+              <p>{error}</p>
+              <p className="state-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setRetry((n) => n + 1)}
+                >
+                  <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
+                  Try again
+                </button>
+                <Link href="/pool/demo" className="btn btn-quiet">
+                  See a demo bill
+                </Link>
+              </p>
+            </div>
+            <div className="empty-art" aria-hidden="true">
+              <div className="empty-art-ticket">
+                <FontAwesomeIcon icon={faReceipt} />
+                <b>Your bills are safe on chain.</b>
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
           </div>
         )}
         {signer && !error && bills === null && (
-          <div role="status">
-            <p>Reading your bills from the chain…</p>
-            <div className="loading-skeleton" aria-hidden="true" />
+          <div role="status" aria-label="Reading your bills from the chain">
+            <p className="bills-status-line">
+              Reading your bills from the chain…
+            </p>
+            <div className="bills-skeleton" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="bill-skeleton-card">
+                  <span className="sk sk-title" />
+                  <span className="sk sk-meta" />
+                  <span className="sk sk-amount" />
+                  <span className="sk sk-bar" />
+                </div>
+              ))}
+            </div>
           </div>
         )}
+        {signer && bills !== null && (refreshing || stale) && (
+          <p className="bills-status-line" role="status">
+            {refreshing
+              ? "Refreshing from the chain…"
+              : "Showing your last saved read. The chain did not answer just now."}
+          </p>
+        )}
         {signer && bills !== null && bills.length === 0 && (
-          <div className="state-card">
-            <h2>Your first shared goal starts here.</h2>
+          <div className="state-card state-card-art">
+            <div className="state-copy">
+              <span className="state-medallion" aria-hidden="true">
+                <FontAwesomeIcon icon={faReceipt} />
+              </span>
+              <span className="eyebrow">NO BILLS YET</span>
+              <h2>Your first shared goal starts here.</h2>
             <p>
               No bills for this wallet yet. Start one and share the link, or
               open a bill link someone sent you and pay your line.
             </p>
-            <p>
+            <p className="state-actions">
               <Link href="/create" className="btn btn-primary">
                 Start a bill
-              </Link>{" "}
+              </Link>
               <Link href="/pool/demo" className="btn btn-quiet">
                 See a demo bill
               </Link>
             </p>
+            </div>
+            <div className="empty-art" aria-hidden="true">
+              <div className="empty-art-ticket">
+                <FontAwesomeIcon icon={faReceipt} />
+                <b>A little together goes a long way.</b>
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
           </div>
         )}
 
@@ -194,6 +288,9 @@ export default function MyBills() {
         )}
         {signer && bills && bills.length > 0 && visibleBills?.length === 0 && (
           <div className="state-card">
+            <span className="state-medallion" aria-hidden="true">
+              <FontAwesomeIcon icon={faMagnifyingGlass} />
+            </span>
             <h2>No bills match that search.</h2>
             <p>Try another name, or reset the filters.</p>
             <button

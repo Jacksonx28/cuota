@@ -87,3 +87,111 @@
 @media(prefers-reduced-motion:reduce){.cuota-film{height:auto}.film-stage{position:relative;top:0}.film-caption h2,.mobile-sidebar,.sidebar-overlay{animation:none}.flow-node,.flow-routes path,.usecase-icon,.feature-card,.how-chapters .step,.film-scene canvas{transition:none}.flow-node:hover{transform:translate(-50%,-50%)}.feature-card,.how-chapters .step,.usecase-card{transform:none!important}}
 @media print{.receipt-tools,.receipt-artboard-caption,.receipt-record,.site-header,.site-footer{display:none!important}.receipt-studio{display:block}.receipt-artboard{background:white;padding:0;box-shadow:none}.share-receipt{clip-path:none;filter:none;border:1px solid #ccc}.receipt-perforation:before,.receipt-perforation:after{display:none}}
 .receipt-bill-details{margin:28px 0;border-top:1px solid var(--line);padding:18px 0}.receipt-bill-details summary{font-size:14px;cursor:pointer;min-height:44px}.receipt-bill-details .bill{max-width:650px}.statement-note{font-size:12px;line-height:1.7;color:var(--text-muted);max-width:800px}
+
+/* ---- 2026-12-17: mobile state cards, skeleton, animated flowchart ---- */
+.btn{white-space:nowrap}
+.btn svg{flex:none}
+.empty-actions,.state-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.empty-art-ticket b{display:block;line-height:1.45}
+.state-card{max-width:none}
+.state-card-art{display:grid;grid-template-columns:1.15fr .85fr;padding:0;overflow:hidden}
+.state-copy{padding:clamp(28px,5vw,48px)}
+.state-medallion{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:16px;background:#e9eeff;color:#294fdb;font-size:24px;margin-bottom:18px}
+.state-copy .eyebrow{display:block;margin-bottom:10px}
+.state-copy h2{margin:0 0 12px}
+.state-actions{margin-top:22px}
+.bills-status-line{font-size:13px;color:#606c83;margin:18px 0 14px}
+.bills-skeleton{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.bill-skeleton-card{border:1px solid var(--line,#dfe3ee);border-radius:18px;background:#fff;padding:26px;display:grid;gap:14px}
+.bill-skeleton-card .sk{display:block;border-radius:8px;background:linear-gradient(100deg,#e9edf5 40%,#f7f8fc 50%,#e9edf5 60%);background-size:200% 100%;animation:sk-shimmer 1.4s linear infinite}
+.sk-title{height:24px;width:62%}.sk-meta{height:13px;width:44%}.sk-amount{height:34px;width:52%}.sk-bar{height:10px;width:100%}
+@keyframes sk-shimmer{to{background-position:-200% 0}}
+@media(max-width:860px){
+  .empty-bills{grid-template-columns:1fr}
+  .empty-content{padding:34px 28px}
+  .empty-art{grid-row:auto;min-height:0;padding:34px 28px}
+  .empty-art-ticket{width:min(230px,80%)}
+  .state-card-art{grid-template-columns:1fr}
+  .state-card-art .empty-art{padding:30px 28px}
+}
+@media(max-width:640px){
+  .empty-actions,.state-actions{flex-direction:column;align-items:stretch}
+  .empty-actions .btn,.state-actions .btn{width:100%;justify-content:center}
+  .empty-content{padding:28px 22px}
+  .state-copy{padding:28px 22px}
+  .wallet-actions{flex-direction:column;align-items:stretch}
+  .wallet-actions .btn{width:100%;justify-content:center}
+}
+
+/* Animated flowchart (HowFlow v2) */
+.flow2{background:linear-gradient(180deg,#f2f4fb,#eef1fa);border:1px solid #d6dcea;border-radius:24px;padding:28px clamp(16px,4vw,38px);overflow:hidden}
+.flow2-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.flow2-play{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px;border:1px solid #ccd6f2;border-radius:999px;background:#fff;color:#294fdb;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.flow2-stage{position:relative;display:grid;grid-template-columns:1fr 1fr 1.15fr 1fr;gap:clamp(14px,2.5vw,28px);align-items:stretch}
+.flow2-rail{position:absolute;left:4%;right:4%;top:50%;height:3px;border-radius:3px;background:#d3daef;overflow:visible;z-index:0}
+.flow2-rail-fill{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#294fdb,#94bb5b);transform-origin:left;transform:scaleX(var(--flow-p,0));transition:transform .9s cubic-bezier(.22,1,.36,1)}
+.flow2-coin{position:absolute;top:50%;left:0;width:14px;height:14px;margin:-7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d8f2a8,#94bb5b);border:2px solid #fff;box-shadow:0 3px 8px #294fdb33;animation:flow2-travel 2.2s ease-in-out infinite}
+.flow2-coin-b{animation-delay:.7s}.flow2-coin-c{animation-delay:1.4s;background:radial-gradient(circle at 35% 35%,#bcd0ff,#294fdb)}
+@keyframes flow2-travel{0%{left:2%;opacity:0}12%{opacity:1}88%{opacity:1}100%{left:98%;opacity:0}}
+.flow2-sources,.flow2-outcomes{display:grid;gap:14px;position:relative;z-index:1}
+.flow2-node{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;padding:22px 16px;border:1px solid #d8deee;border-radius:18px;background:#fff;color:#263453;font:inherit;cursor:pointer;box-shadow:0 4px 0 #e1e6f4;transition:transform .45s cubic-bezier(.22,1,.36,1),border-color .3s,box-shadow .3s,opacity .3s;min-width:0;width:100%}
+.flow2-node strong{font-size:17px;font-weight:650;line-height:1.2}
+.flow2-node small{font-size:10px;letter-spacing:.6px;color:#737c8d;font-weight:650}
+.flow2-icon{font-size:22px;color:#294fdb;display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#e9eeff}
+.flow2-amount{font-size:13px;font-weight:650;color:#294fdb}
+.flow2-sub{font-size:11.5px;line-height:1.5;color:#6c7589}
+.flow2-node.is-active{transform:translateY(-6px);border-color:#294fdb;box-shadow:0 10px 0 #c2cdeb,0 22px 36px #19375c1f}
+.flow2[data-step="0"] .flow2-sources .flow2-node,.flow2[data-step="0"] .flow2-contract,.flow2[data-step="0"] .flow2-outcomes .flow2-node{opacity:.55}
+.flow2[data-step="1"] .flow2-outcomes .flow2-node{opacity:.55}
+.flow2-avatars{display:flex;gap:5px}
+.flow2-avatars b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e9eeff;color:#294fdb;font-size:11px}
+.flow2-avatars b:nth-child(2){background:#e6f3d2;color:#5d7d2e}
+.flow2-avatars b:nth-child(3){background:#fdeeda;color:#9a6a1f}
+.flow2-tag{font-size:9px;font-weight:700;letter-spacing:.7px;padding:6px 10px;border-radius:999px;background:#eef1fa;color:#737c8d;transition:background .3s,color .3s,transform .3s}
+.flow2-tag.is-on{background:#a9d966;color:#263453;transform:scale(1.06)}
+.flow2-contract{background:linear-gradient(160deg,#3358e8,#294fdb);border-color:#294fdb;color:#fff;box-shadow:0 8px 0 #203b70}
+.flow2-contract small{color:#bcd0ff}.flow2-contract .flow2-sub{color:#d6e0ff}
+.flow2-contract.is-active{box-shadow:0 14px 0 #203b70,0 26px 40px #19375c33}
+.flow2-dial{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;border:4px solid #ffffff55;background:#ffffff1f;color:#d8f2a8;font-size:22px}
+.flow2-progress{display:block;width:100%;height:10px;border-radius:99px;background:#ffffff33;overflow:hidden}
+.flow2-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a9d966,#d8f2a8);transition:width 1s cubic-bezier(.22,1,.36,1)}
+.flow2-raised{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.flow2-stamp{position:absolute;top:14px;right:12px;transform:rotate(6deg);font-size:10px;font-weight:800;letter-spacing:1px;padding:6px 10px;border:2px solid currentColor;border-radius:8px;animation:flow2-stamp-in .45s cubic-bezier(.22,1.4,.36,1)}
+.flow2-stamp-paid{color:#5d7d2e;background:#eef7dc}
+.flow2-stamp-refunded{color:#294fdb;background:#e9eeff}
+@keyframes flow2-stamp-in{from{transform:rotate(14deg) scale(1.8);opacity:0}to{transform:rotate(6deg) scale(1);opacity:1}}
+.flow2-caption{display:flex;gap:16px;align-items:flex-start;margin-top:26px;padding-top:22px;border-top:1px solid #d6dcea;min-height:104px}
+.flow2-badge{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid #ccd6f2;color:#294fdb;font-weight:700;font-size:13px}
+.flow2-caption h3{margin:2px 0 8px;font-size:24px;line-height:1.15}
+.flow2-caption p{margin:0;font-size:13.5px;line-height:1.7;color:#5c6579;max-width:62ch}
+.flow2-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.flow2-steps button{position:relative;display:flex;align-items:center;gap:9px;min-height:48px;padding:10px 14px;border:1px solid #d8deee;border-radius:12px;background:#fff;color:#263453;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;overflow:hidden;text-align:left}
+.flow2-steps button span{color:#294fdb;font-weight:700}
+.flow2-steps button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,#294fdb,#94bb5b);transform-origin:left;transform:scaleX(var(--flow-p,0));transition:transform .7s ease}
+.flow2-steps button.is-active{border-color:#294fdb}
+.flow2-note{font-size:11px;line-height:1.6;color:#737c8d;margin:16px 0 0}
+@media(max-width:900px){
+  .flow2-stage{grid-template-columns:1fr;gap:16px}
+  .flow2-rail{left:50%;right:auto;top:2%;bottom:2%;width:3px;height:auto}
+  .flow2-rail-fill{width:100%;height:100%;transform-origin:top;transform:scaleY(var(--flow-p,0))}
+  .flow2-coin{left:50%;top:0;animation-name:flow2-travel-v}
+  .flow2-sources,.flow2-outcomes{grid-template-columns:1fr 1fr}
+  .flow2-node{padding:18px 12px}
+  .flow2-node strong{font-size:15px}
+  .flow2-steps{grid-template-columns:1fr 1fr}
+  .flow2-caption h3{font-size:20px}
+}
+@keyframes flow2-travel-v{0%{top:1%;opacity:0}12%{opacity:1}88%{opacity:1}100%{top:99%;opacity:0}}
+@media(max-width:480px){
+  .flow2{padding:20px 14px;border-radius:18px}
+  .flow2-sources,.flow2-outcomes{grid-template-columns:1fr}
+  .flow2-caption{gap:12px;min-height:0}
+  .flow2-badge{width:34px;height:34px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .flow2-coin{display:none}
+  .flow2-node,.flow2-rail-fill,.flow2-progress span,.flow2-steps button i,.flow2-tag{transition:none}
+  .flow2-node.is-active{transform:none}
+  .flow2-stamp{animation:none}
+  .bill-skeleton-card .sk{animation:none}
+}
