@@ -177,7 +177,8 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       title={theme === "dark" ? "Light mode" : "Dark mode"}
     >
       <FontAwesomeIcon icon={theme === "dark" ? faSun : faMoon} aria-hidden="true" />
-      {className.includes("theme-toggle-sidebar") && (
+      {(className.includes("theme-toggle-sidebar") ||
+        className.includes("theme-toggle-footer")) && (
         <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
       )}
     </button>
@@ -267,7 +268,6 @@ export function Header() {
             </Link>
           ))}
         </nav>
-        <ThemeToggle />
         <span className="header-wallet">
           <WalletButton />
         </span>
@@ -379,6 +379,7 @@ export function Footer() {
           settles in USDC on Stellar, not directly into a bank account.
         </p>
         <span>One purpose. Every share accounted for.</span>
+        <ThemeToggle className="theme-toggle-footer" />
       </div>
     </footer>
   );
