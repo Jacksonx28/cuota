@@ -111,7 +111,14 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
       <ul className="line-items" aria-label="Contributions">
         {pool.contributions.map((c, i) => (
           <li key={`${c.address}-${i}`}>
-            <span className="who">{c.label}</span>
+            <span className="who">
+              {c.label}
+              {c.coveredFor && (
+                <span className="when" style={{ display: "block" }}>
+                  Refund rights stay with the payer
+                </span>
+              )}
+            </span>
             {c.at && <span className="when">{c.at}</span>}
             <span className="leader" aria-hidden="true" />
             {c.txHash ? (

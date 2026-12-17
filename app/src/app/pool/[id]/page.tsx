@@ -41,10 +41,21 @@ export async function generateMetadata({
 
 export default async function PoolPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ coverFor?: string; coverName?: string; coverAmount?: string }>;
 }) {
   const { id } = await params;
+  const sp = await searchParams;
+  const cover =
+    sp.coverFor && /^G[A-Z2-7]{55}$/.test(sp.coverFor) && sp.coverName
+      ? {
+          forAddress: sp.coverFor,
+          name: sp.coverName.slice(0, 40),
+          amount: sp.coverAmount,
+        }
+      : undefined;
 
   if (id === "demo") {
     return (
@@ -113,7 +124,7 @@ export default async function PoolPage({
           <Bill pool={pool} />
         </div>
         <div className="pool-side">
-          <ContributeForm pool={pool} />
+          <ContributeForm pool={pool} cover={cover} />
           <PoolActions pool={pool} />
           <OrganizerPanel pool={pool} />
           <WithdrawalPanel pool={pool} />

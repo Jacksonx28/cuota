@@ -14,7 +14,7 @@ export const HORIZON_URL =
 /** Deployed testnet contract (Phase 1 proof); env can override. */
 export const CONTRACT_ID =
   process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
-  "CAVUMRCNQ7NZW4UTQZG5L7QDQSFIQHSK2X6VTA43HUNH2YPCTP3HXLG3";
+  "CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF";
 /** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
 export const TOKEN_ID =
   process.env.NEXT_PUBLIC_TOKEN_ID ??
@@ -34,6 +34,10 @@ export interface Contribution {
   amount: number;
   txHash?: string;
   at?: string;
+  /** Cover-my-share: address is the payer (money rights), this is whose
+   *  share they covered. Display attribution only. */
+  coveredFor?: string;
+  coveredName?: string;
 }
 
 export interface PoolEvent {
@@ -50,8 +54,11 @@ export interface PoolEvent {
     | "withdraw_request"
     | "withdraw_approve"
     | "withdraw"
-    | "withdraw_cancel";
+    | "withdraw_cancel"
+    | "cover";
   address?: string;
+  coveredFor?: string;
+  coveredName?: string;
   amountUsdc?: number;
   txHash: string;
   at: string;
@@ -120,6 +127,7 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   20: "Withdrawal is not eligible yet. Wait for the 48 hour delay, or get a majority of the other contributors to approve.",
   21: "The target has been met, so exits are void. The money now belongs to the beneficiary claim path.",
   22: "Only another contributor to this bill can vote on that exit.",
+  23: "Covering your own share is just a contribution. Use the normal form, or send the cover link to someone else.",
   12: "Refunds are not available for this bill right now.",
   13: "This bill already has a matching pledge.",
   14: "The matching terms are not valid. Check the amount, threshold, and match deadline.",
@@ -191,13 +199,18 @@ export async function fetchPool(id: string): Promise<PoolResult> {
     const events = await fetchPoolEvents(numericId, pool.createdAt).catch(() => []);
     pool.events = events;
     pool.contributions = events
-      .filter((e) => e.kind === "contribute" && e.address)
+      .filter((e) => (e.kind === "contribute" || e.kind === "cover") && e.address)
       .map((e) => ({
-        label: shortAddress(e.address as string),
+        label:
+          e.kind === "cover"
+            ? `${e.coveredName ?? "A friend"}'s share, covered by ${shortAddress(e.address as string)}`
+            : shortAddress(e.address as string),
         address: e.address as string,
         amount: e.amountUsdc ?? 0,
         txHash: e.txHash,
         at: formatWhen(e.at),
+        coveredFor: e.coveredFor,
+        coveredName: e.coveredName,
       }));
     const claim = events.find((e) => e.kind === "claim");
     if (claim) pool.settlementTx = claim.txHash;
@@ -262,11 +275,21 @@ export async function fetchPoolEvents(
       const value = S.scValToNative(ev.value) as unknown[];
       const first = Array.isArray(value) ? value[0] : undefined;
       const second = Array.isArray(value) ? value[1] : undefined;
+      // cover event: (payer, covered_for, covered_name, amount, total)
+      const isCover = kind === "cover" && Array.isArray(value);
       out.push({
         kind,
         address: typeof first === "string" ? first : undefined,
-        amountUsdc:
-          typeof second === "bigint" ? Number(second) / 10_000_000 : undefined,
+        coveredFor: isCover && typeof second === "string" ? second : undefined,
+        coveredName:
+          isCover && typeof value[2] === "string" ? (value[2] as string) : undefined,
+        amountUsdc: isCover
+          ? typeof value[3] === "bigint"
+            ? Number(value[3]) / 10_000_000
+            : undefined
+          : typeof second === "bigint"
+            ? Number(second) / 10_000_000
+            : undefined,
         txHash: ev.txHash,
         at: ev.ledgerClosedAt,
       });
@@ -402,6 +425,20 @@ export function shareText(pool: Pool, url: string): string {
   ].join("\n");
 }
 
+export function coverShareText(
+  pool: Pool,
+  url: string,
+  name: string,
+  amount: string,
+): string {
+  return [
+    `Can you cover my share of this Cuota bill: ${pool.title}?`,
+    `My share is ${amount} USDC. Paying through this link credits my line on the bill.`,
+    `If the target is missed or the bill is cancelled, the refund goes back to you, the payer, not to me.`,
+    url,
+  ].join("\n");
+}
+
 /* ---------- demo bill (sample data, always labelled) ---------- */
 
 export const DEMO_POOL: Pool = {
@@ -434,7 +471,7 @@ export const DEMO_POOL: Pool = {
     { label: "Funmi", address: "GFUN", amount: 45, at: "Tue 8:03" },
     { label: "Chidi", address: "GCHI", amount: 35, at: "Tue 19:26" },
     { label: "Mrs Okafor", address: "GOKA", amount: 25, at: "Wed 7:15" },
-    { label: "Seun", address: "GSEU", amount: 20, at: "Wed 21:02" },
+    { label: "Seun's share, covered by GTUN…", address: "GTUN", amount: 20, at: "Wed 21:02", coveredFor: "GSEU", coveredName: "Seun" },
   ],
 };
 
@@ -485,6 +522,9 @@ export async function fetchMyBills(address: string): Promise<MyBill[]> {
       if (kind === "create") {
         if (first === address) add(poolId, "Organiser");
         if (second === address) add(poolId, "Beneficiary");
+      } else if (kind === "cover") {
+        if (first === address) add(poolId, "Contributor");
+        if (second === address) add(poolId, "Covered");
       } else if (first === address) {
         if (kind === "contribute") add(poolId, "Contributor");
         else if (kind === "match_funded" || kind === "match_unlock" || kind === "match_refund") add(poolId, "Matcher");

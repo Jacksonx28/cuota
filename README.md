@@ -23,7 +23,12 @@ the beneficiary can claim without ever buying XLM.
 1. The organiser creates a bill: purpose, target, deadline, immutable
    beneficiary address, and a claim code whose hash is stored on-chain.
 2. Anyone with the link pays USDC into the escrow and appears on the bill
-   from real contract events. A friend can prefund a
+   from real contract events. A contributor can also ask someone to cover
+   their share: the payer pays through a cover link, the bill credits the
+   covered person's line ("Jackson's share, covered by Tunde"), and refund
+   and withdrawal rights stay with the payer, never the covered person.
+   Covered money counts toward the target and any matching threshold. A
+   friend can prefund a
    conditional matching tranche that unlocks only if the group raises a
    threshold amount by a date, and refunds to the matcher if it does not.
 3. When the target is met, the beneficiary claims with their account
@@ -36,14 +41,33 @@ the beneficiary can claim without ever buying XLM.
 
 ## Testnet proof
 
-Current live contract (2026-12-16, with claim-code rotation, organiser
-cancel, and contributor withdrawal delay with vote waiver):
+Current live contract (2026-12-17, with claim-code rotation, organiser
+cancel, contributor withdrawal delay with vote waiver, and cover-my-share):
 
 | Item | Value |
 |---|---|
-| Cuota contract | `CAVUMRCNQ7NZW4UTQZG5L7QDQSFIQHSK2X6VTA43HUNH2YPCTP3HXLG3` |
-| Claim on current contract | `4f268341701ac37d2bf07cdf0628ee0d4b9df544bc6e1d044548ddaf4de7af37` |
-| Organiser cancel on current contract | `a1dc8ebb6d95c38edff54af691e5a9531f9bb54574301b76ea25ae9e03bcdb06` |
+| Cuota contract | `CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF` |
+| Cover contribution (60, unlocked match 40) | `001576101275b4eb3412c11ffd94e9dc3e90c83b75064e584edf9019a4916d80` |
+| Claim incl. covered money + match (100) | `9a6cf3e71a997b11d573b6efcf107b6160733535cedae26e654ea712f7107e96` |
+| Missed-target refund to payer (30) | `9df5235769e110f433eeb9a7ea878b72bf247d39f7c6fe7ede76bc22a8f46248` |
+| Cancel refund to payer (25) | `503cdfb3bca3989f0895bdc269ecb7f9d2351fa93e044b7e0bc4d99e12985a84` |
+| Payer withdrawal of covered share (30) | `57b9054d3c4dcd22c1499104bdf1ba70cf39d30904660df9b428d5a6c3c35b19` |
+
+Cover-my-share proof (2026-12-17, fresh wallets, 13/13 rows,
+`prep/proof-cover.json`, script `scripts/deploy-cover.mjs`): covered money
+unlocked the match and claimed in full; refund to the covered person paid
+0 while the payer received the exact amount, on both missed-target and
+cancelled pools; the covered person with no money of their own could not
+vote on the payer's exit; the payer withdrew the covered share after a
+majority vote waiver. Contract tests 25/25.
+
+Previous contract (2026-12-16, superseded by the contract above):
+
+| Item | Value |
+|---|---|
+| Previous Cuota contract | `CAVUMRCNQ7NZW4UTQZG5L7QDQSFIQHSK2X6VTA43HUNH2YPCTP3HXLG3` |
+| Claim on previous contract | `4f268341701ac37d2bf07cdf0628ee0d4b9df544bc6e1d044548ddaf4de7af37` |
+| Organiser cancel on previous contract | `a1dc8ebb6d95c38edff54af691e5a9531f9bb54574301b76ea25ae9e03bcdb06` |
 
 Original rehearsal (2026-12-15). Stellar testnet, protocol 30. Full
 machine-readable record in `prep/proof.json`. These hashes belong to the

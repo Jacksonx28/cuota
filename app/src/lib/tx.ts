@@ -165,6 +165,23 @@ export async function contribute(
   ]);
 }
 
+export async function contributeFor(
+  signer: Signer,
+  poolId: string,
+  coveredFor: string,
+  coveredName: string,
+  amount: string,
+): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "contribute_for", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(signer.address).toScVal(),
+    new S.Address(coveredFor).toScVal(),
+    S.nativeToScVal(coveredName.slice(0, 40), { type: "string" }),
+    S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
+  ]);
+}
+
 export async function fundMatch(
   signer: Signer,
   poolId: string,

@@ -1,0 +1,106 @@
+{
+  "network": "testnet",
+  "feature": "cover-my-share",
+  "startedAt": "2026-12-17T15:06:12.261Z",
+  "tokenId": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+  "rows": [
+    {
+      "name": "cover counts toward match threshold, total 60",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "get_cover attribution on-chain",
+      "ok": true,
+      "detail": "{\"amount\":\"600000000\",\"covered_name\":\"Jackson\"}"
+    },
+    {
+      "name": "covered person holds no contribution",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "self-cover rejected #23",
+      "ok": true,
+      "detail": "HostError: Error(Contract, #23)"
+    },
+    {
+      "name": "claim pays 100 incl covered 60 + match 40",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "refund to covered person pays 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "refund pays payer 30 exact",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "repeat refund pays 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel refund to covered pays 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel refunds payer 25",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "covered person with no own money cannot vote #22",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sole other contributor vote is majority",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "payer withdraws covered 30 exact",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "txs": {
+    "upload_wasm": "2b1fc0fe50477fa382d8a28aeb913f839e2cf4fdde3d42cb78835ead7e904ab3",
+    "deploy_cuota": "29f2febecb1423663ede790ea27aa88dcf2c21b41f780aa2a9db039b1e4a94fa",
+    "create_pool": "553d54f3d96ef1aed4e8f24b302628763f81e1e5a09310661a2bba48fbc6de6f",
+    "fund_match": "1cb9fffeff3cd55536e6fa87223bb31bfd9eb5418a6a7d3dbd40248c55580210",
+    "cover_contribute": "001576101275b4eb3412c11ffd94e9dc3e90c83b75064e584edf9019a4916d80",
+    "claim": "9a6cf3e71a997b11d573b6efcf107b6160733535cedae26e654ea712f7107e96",
+    "create_refund_pool": "eb7f4341b0c13872e40e81994ad3b6708848d26c4fb76e249f6b3a4c61bf0af7",
+    "cover_refund_pool": "6dfd86131584f6c6eb606060e976e9ee2874670ad476d3d3cc1bbe9978da12d5",
+    "refund_payer": "9df5235769e110f433eeb9a7ea878b72bf247d39f7c6fe7ede76bc22a8f46248",
+    "create_cancel_pool": "5da90f33713501543b8a8985865004aa0056190007793985a35b4ecce4f06d13",
+    "cover_cancel_pool": "63ecc122ff78b85ff7c645283784d99e561cbaddae78631c81dc2aeceb2fc393",
+    "cancel_pool": "ca4580045d7291bf8b8f1913a6637c10ade1722e22e48f9927c32e76f689c054",
+    "cancel_refund_payer": "503cdfb3bca3989f0895bdc269ecb7f9d2351fa93e044b7e0bc4d99e12985a84",
+    "create_exit_pool": "99936b6ba99edd4a643cd4cdebc61df5785f3c685d876a30a533e27a5e7779f3",
+    "cover_exit_pool": "baac2939d74fcae783c0232425b798691d9880f442a3d2447ccea80e748cb354",
+    "bob_exit_pool": "a488daa341b65b3b9329362e0f11fa13c66732639c45ac199c2d4eb685e4765a",
+    "request_withdrawal": "cd82992cf48634cf800a1fc59f6e74670f064016c1252622cc3dd47fe806fb0e",
+    "approve_withdrawal": "7921e3e71d5eee4a88daff5319141b7d05a52c044f799320f7b77471d6e256b6",
+    "withdraw": "57b9054d3c4dcd22c1499104bdf1ba70cf39d30904660df9b428d5a6c3c35b19"
+  },
+  "wallets": {
+    "organizer": "GDWYSGUKXL2BZ3CMLN7K3CB2Q73AXLIAYCABCGUHG3AHM72X3AUL3JVL",
+    "beneficiary": "GDESFP7IFHVEVBHUNUI3QU7FMEPUGFE7XWLJGLV3MSDIMCGMZPMVI5PI",
+    "payer": "GBLWKJEUVN5ZDIWSYR3AHXZECCBSR2LZNE4FVJLWS5RJDSTOPZ7AI2VI",
+    "covered": "GC2KD3GIERWR6EJCBFR52Z5K4NKNL6YXQUSAUYBPJB54DIBOAXU6PLCH",
+    "bob": "GC4HU7PBN33MRSRVADTYKG534HJJBPMYRMEYW2KYUQFQQO7D5R44ABGM",
+    "matcher": "GB2O7637VMZCXXTTVUTHBYXCGR2T2FQFDRLFVMROJFNIATHK46NOXMHU"
+  },
+  "contractId": "CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF",
+  "finishedAt": "2026-12-17T15:09:59.193Z",
+  "passed": 13,
+  "total": 13
+}

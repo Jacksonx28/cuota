@@ -12,6 +12,13 @@
 //! sha256 claim-code hash fixed at creation; the code is single-use because
 //! the pool is marked claimed before any transfer.
 //!
+//! Cover-my-share: `contribute_for` lets a payer cover another person's
+//! share. The PAYER is the contributor of record: refund, withdrawal and
+//! vote rights follow the money, never the covered person. The covered
+//! address and display name are attribution only, stored on-chain and
+//! emitted in the `cover` event, so the bill can show whose share it is
+//! and who actually paid.
+//!
 //! A matcher may prefund a conditional matching tranche via `fund_match`.
 //! It unlocks only if non-match contributions reach an absolute
 //! `threshold_amount` at or before the match deadline (checked inside
@@ -58,6 +65,7 @@ pub enum Error {
     WithdrawalNotEligible = 20,
     ExitVoidTargetMet = 21,
     InvalidVoter = 22,
+    InvalidCover = 23,
 }
 
 #[contracttype]
@@ -102,6 +110,17 @@ enum DataKey {
     Contribution(u64, Address),
     WithdrawalRequest(u64, Address),
     WithdrawalVote(u64, Address, Address),
+    Cover(u64, Address, Address),
+}
+
+/// Cover-my-share attribution for one (payer, covered-for) pair.
+/// Money rights stay with the payer's Contribution record; this record
+/// only says whose share the payer covered, and how much of it.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Cover {
+    pub covered_name: String,
+    pub amount: i128,
 }
 
 #[contract]
@@ -245,53 +264,36 @@ impl Cuota {
         amount: i128,
     ) -> Result<i128, Error> {
         contributor.require_auth();
-        if amount <= 0 {
-            return Err(Error::InvalidAmount);
-        }
-        let mut pool = load_pool(&env, pool_id)?;
-        if pool.cancelled {
-            return Err(Error::PoolCancelled);
-        }
-        if pool.claimed {
-            return Err(Error::AlreadyClaimed);
-        }
-        if env.ledger().timestamp() > pool.deadline {
-            return Err(Error::DeadlinePassed);
-        }
+        contribute_inner(&env, pool_id, &contributor, amount, None)
+    }
 
-        let key = DataKey::Contribution(pool_id, contributor.clone());
-        let previous: i128 = env.storage().persistent().get(&key).unwrap_or(0);
-        let new_contribution = previous.checked_add(amount).ok_or(Error::Overflow)?;
-        pool.total_contributed = pool
-            .total_contributed
-            .checked_add(amount)
-            .ok_or(Error::Overflow)?;
-        if previous == 0 && !pool.contributors.contains(&contributor) {
-            pool.contributors.push_back(contributor.clone());
+    /// Cover another person's share: the payer pays, the bill credits the
+    /// covered person's line, and every money right (refund, withdrawal,
+    /// exit vote) stays with the payer, because the contribution is
+    /// recorded under the payer exactly like a plain contribution. The
+    /// covered person gains no claim on the money and cannot pocket a
+    /// refund. Attribution (covered address + display name) is stored
+    /// on-chain and emitted in the `cover` event. Covered money counts
+    /// toward the target and the match threshold like any contribution.
+    pub fn contribute_for(
+        env: Env,
+        pool_id: u64,
+        payer: Address,
+        covered_for: Address,
+        covered_name: String,
+        amount: i128,
+    ) -> Result<i128, Error> {
+        payer.require_auth();
+        if covered_for == payer || covered_name.len() == 0 || covered_name.len() > 40 {
+            return Err(Error::InvalidCover);
         }
-
-        // Effects before interaction.
-        env.storage().persistent().set(&key, &new_contribution);
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
-        let unlocked_now = maybe_unlock_match(&env, pool_id, &mut pool);
-        save_pool(&env, pool_id, &pool);
-
-        token::Client::new(&env, &pool.token).transfer(
-            &contributor,
-            &env.current_contract_address(),
-            &amount,
-        );
-
-        env.events().publish(
-            (Symbol::new(&env, "contribute"), pool_id),
-            (contributor, amount, pool.total_contributed),
-        );
-        if unlocked_now {
-            publish_match_unlock(&env, pool_id, &pool);
-        }
-        Ok(pool.total_contributed)
+        contribute_inner(
+            &env,
+            pool_id,
+            &payer,
+            amount,
+            Some((covered_for, covered_name)),
+        )
     }
 
     /// Claim the pool to its immutable beneficiary.
@@ -606,6 +608,18 @@ impl Cuota {
             .unwrap_or(0)
     }
 
+    /// Cover attribution for a (payer, covered-for) pair, if any.
+    pub fn get_cover(
+        env: Env,
+        pool_id: u64,
+        payer: Address,
+        covered_for: Address,
+    ) -> Option<Cover> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Cover(pool_id, payer, covered_for))
+    }
+
     pub fn get_withdrawal_request(env: Env, pool_id: u64, contributor: Address) -> u64 {
         env.storage().persistent()
             .get(&DataKey::WithdrawalRequest(pool_id, contributor)).unwrap_or(0)
@@ -627,6 +641,93 @@ impl Cuota {
         let pool = load_pool(&env, pool_id)?;
         Ok(effective_total(&pool))
     }
+}
+
+fn contribute_inner(
+    env: &Env,
+    pool_id: u64,
+    contributor: &Address,
+    amount: i128,
+    cover: Option<(Address, String)>,
+) -> Result<i128, Error> {
+    if amount <= 0 {
+        return Err(Error::InvalidAmount);
+    }
+    let mut pool = load_pool(env, pool_id)?;
+    if pool.cancelled {
+        return Err(Error::PoolCancelled);
+    }
+    if pool.claimed {
+        return Err(Error::AlreadyClaimed);
+    }
+    if env.ledger().timestamp() > pool.deadline {
+        return Err(Error::DeadlinePassed);
+    }
+
+    let key = DataKey::Contribution(pool_id, contributor.clone());
+    let previous: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+    let new_contribution = previous.checked_add(amount).ok_or(Error::Overflow)?;
+    pool.total_contributed = pool
+        .total_contributed
+        .checked_add(amount)
+        .ok_or(Error::Overflow)?;
+    if previous == 0 && !pool.contributors.contains(contributor) {
+        pool.contributors.push_back(contributor.clone());
+    }
+
+    // Effects before interaction.
+    env.storage().persistent().set(&key, &new_contribution);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    if let Some((covered_for, covered_name)) = &cover {
+        let cover_key = DataKey::Cover(pool_id, contributor.clone(), covered_for.clone());
+        let prior: Option<Cover> = env.storage().persistent().get(&cover_key);
+        let prior_amount = prior.map(|c| c.amount).unwrap_or(0);
+        env.storage().persistent().set(
+            &cover_key,
+            &Cover {
+                covered_name: covered_name.clone(),
+                amount: prior_amount.checked_add(amount).ok_or(Error::Overflow)?,
+            },
+        );
+        env.storage()
+            .persistent()
+            .extend_ttl(&cover_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+    let unlocked_now = maybe_unlock_match(env, pool_id, &mut pool);
+    save_pool(env, pool_id, &pool);
+
+    token::Client::new(env, &pool.token).transfer(
+        contributor,
+        &env.current_contract_address(),
+        &amount,
+    );
+
+    match cover {
+        Some((covered_for, covered_name)) => {
+            env.events().publish(
+                (Symbol::new(env, "cover"), pool_id),
+                (
+                    contributor.clone(),
+                    covered_for,
+                    covered_name,
+                    amount,
+                    pool.total_contributed,
+                ),
+            );
+        }
+        None => {
+            env.events().publish(
+                (Symbol::new(env, "contribute"), pool_id),
+                (contributor.clone(), amount, pool.total_contributed),
+            );
+        }
+    }
+    if unlocked_now {
+        publish_match_unlock(env, pool_id, &pool);
+    }
+    Ok(pool.total_contributed)
 }
 
 fn withdrawal_vote_count(env: &Env, pool_id: u64, contributor: &Address) -> u32 {
@@ -1231,5 +1332,104 @@ mod test {
         // Beneficiary can still claim with the code.
         assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
         assert_eq!(balance(&s, &s.beneficiary), 1_000);
+    }
+    #[test]
+    fn cover_share_credits_line_but_rights_follow_payer() {
+        let s = setup();
+        let jackson = Address::generate(&s.env);
+        let id = create(&s, 1_000);
+        client(&s).fund_match(&id, &s.matcher, &400, &600, &MATCH_DEADLINE);
+        // Alice covers part of Jackson's share; covered money counts
+        // toward the match threshold like any contribution.
+        let total = client(&s).contribute_for(
+            &id, &s.alice, &jackson, &String::from_str(&s.env, "Jackson"), &600);
+        assert_eq!(total, 600);
+        assert!(client(&s).get_pool(&id).match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 1_000);
+        // Payer is contributor of record; covered person holds nothing.
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 600);
+        assert_eq!(client(&s).get_contribution(&id, &jackson), 0);
+        let cover = client(&s).get_cover(&id, &s.alice, &jackson).unwrap();
+        assert_eq!(cover.amount, 600);
+        assert_eq!(cover.covered_name, String::from_str(&s.env, "Jackson"));
+        // Self-cover and empty name rejected.
+        let res = client(&s).try_contribute_for(
+            &id, &s.alice, &s.alice, &String::from_str(&s.env, "Alice"), &10);
+        assert_eq!(res, Err(Ok(Error::InvalidCover)));
+        let res = client(&s).try_contribute_for(
+            &id, &s.alice, &jackson, &String::from_str(&s.env, ""), &10);
+        assert_eq!(res, Err(Ok(Error::InvalidCover)));
+        // Claim pays beneficiary the full amount incl. covered money + match.
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+        assert_eq!(balance(&s, &jackson), 0);
+    }
+
+    #[test]
+    fn cover_refund_and_cancel_pay_payer_never_covered_person() {
+        let s = setup();
+        let jackson = Address::generate(&s.env);
+        // Missed target: refund goes to payer Alice, Jackson gets nothing.
+        let id = create(&s, 1_000);
+        client(&s).contribute_for(
+            &id, &s.alice, &jackson, &String::from_str(&s.env, "Jackson"), &300);
+        client(&s).contribute(&id, &s.bob, &200);
+        s.env.ledger().set_timestamp(DEADLINE + 1);
+        assert_eq!(client(&s).refund(&id, &jackson), 0);
+        assert_eq!(balance(&s, &jackson), 0);
+        assert_eq!(client(&s).refund(&id, &s.alice), 300);
+        assert_eq!(balance(&s, &s.alice), 10_000);
+        assert_eq!(client(&s).refund(&id, &s.alice), 0);
+        // Cancelled pool: same rule.
+        s.env.ledger().set_timestamp(NOW);
+        let id2 = create(&s, 1_000);
+        client(&s).contribute_for(
+            &id2, &s.bob, &jackson, &String::from_str(&s.env, "Jackson"), &250);
+        client(&s).cancel_pool(&id2, &s.organizer);
+        assert_eq!(client(&s).refund(&id2, &jackson), 0);
+        assert_eq!(client(&s).refund(&id2, &s.bob), 250);
+        // Bob still has 200 locked in the first pool, unrefunded here.
+        assert_eq!(balance(&s, &s.bob), 9_800);
+        assert_eq!(balance(&s, &jackson), 0);
+    }
+
+    #[test]
+    fn cover_withdrawal_and_votes_follow_payer() {
+        let s = setup();
+        let jackson = Address::generate(&s.env);
+        mint(&s, &jackson, 10_000);
+        let id = create(&s, 10_000);
+        // Alice covers Jackson 300; Bob contributes 200; Jackson also
+        // contributes 100 of his own, so he is a voter in his own right.
+        client(&s).contribute_for(
+            &id, &s.alice, &jackson, &String::from_str(&s.env, "Jackson"), &300);
+        client(&s).contribute(&id, &s.bob, &200);
+        client(&s).contribute(&id, &jackson, &100);
+        // Covered person cannot exit Alice's money: his own request only
+        // covers his own 100.
+        client(&s).request_withdrawal(&id, &jackson);
+        s.env.ledger().set_timestamp(NOW + WITHDRAWAL_DELAY_SECS);
+        assert_eq!(client(&s).withdraw(&id, &jackson), 100);
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 300);
+        // Payer exits the covered amount after delay.
+        client(&s).request_withdrawal(&id, &s.alice);
+        s.env.ledger().set_timestamp(NOW + 2 * WITHDRAWAL_DELAY_SECS);
+        assert_eq!(client(&s).withdraw(&id, &s.alice), 300);
+        assert_eq!(balance(&s, &s.alice), 10_000);
+        // Vote counting: payer counts once in the denominator; a covered
+        // person with no own contribution cannot vote.
+        let id2 = client(&s).create_pool(
+            &s.organizer, &s.beneficiary, &s.token_id,
+            &String::from_str(&s.env, "Vote bill"), &10_000,
+            &(NOW + 4 * WITHDRAWAL_DELAY_SECS), &claim_hash(&s));
+        let stranger_covered = Address::generate(&s.env);
+        client(&s).contribute_for(
+            &id2, &s.alice, &stranger_covered, &String::from_str(&s.env, "Funmi"), &300);
+        client(&s).contribute(&id2, &s.bob, &200);
+        client(&s).request_withdrawal(&id2, &s.alice);
+        let res = client(&s).try_approve_withdrawal(&id2, &s.alice, &stranger_covered);
+        assert_eq!(res, Err(Ok(Error::InvalidVoter)));
+        // Bob is the only other contributor: his vote is a majority.
+        assert_eq!(client(&s).approve_withdrawal(&id2, &s.alice, &s.bob), 1);
+        assert_eq!(client(&s).withdraw(&id2, &s.alice), 300);
     }
 }

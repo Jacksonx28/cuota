@@ -8,6 +8,7 @@ import {
   faRotateLeft,
   faLock,
   faDoorOpen,
+  faHandHoldingHand,
 } from "@fortawesome/free-solid-svg-icons";
 
 export const metadata = {
@@ -48,8 +49,12 @@ const steps = [
     body: "A contributor can request to withdraw their exact share. It opens after 48 hours, or sooner if a majority of the other contributors vote to waive the delay. A hostile group cannot trap anyone past 48 hours. If the target is met first, exits void and the money belongs to the beneficiary. The organiser can also cancel a bill before the target is met, which refunds everyone and pays the organiser nothing.",
   },
   {
+    icon: faHandHoldingHand,
+    title: "Ask someone to cover your share",
+    body: "Tap Ask someone to cover me on the bill and send the link. A friend can pay part or all of your share, and the bill credits your line: your share, covered by them. Plainly: refund and withdrawal rights follow the money, so they stay with the payer. If the target is missed or the bill is cancelled, the refund returns to the payer's wallet, never to the covered person. Covered money counts toward the target and any matching threshold like any contribution.",
+  },
+  {
     icon: faLock,
-  faDoorOpen,
     title: "Honest limits",
     body: "Cuota runs on Stellar testnet today. Testnet USDC has no cash value. Bills settle in USDC on Stellar; turning that into bank money is a separate step the beneficiary handles with their own off-ramp. Cuota does not promise a naira payout.",
   },
@@ -71,6 +76,10 @@ const faqs = [
   {
     q: "Does the beneficiary need crypto first?",
     a: "No. If they have no Stellar account, Cuota sponsors one at zero XLM with a sponsored USDC trustline. If they have an account without a trustline, the claim page offers a sponsored setup. Either way the fee is sponsored and their XLM balance does not move.",
+  },
+  {
+    q: "If a friend covers my share and the bill refunds, who gets the money?",
+    a: "Your friend, the payer. Refunds always return to the exact wallet that sent the money. Your line shows the cover, but you hold no claim on it and cannot pocket the refund. The same rule covers withdrawal exits: only the payer can exit money they paid.",
   },
   {
     q: "Is this real money?",

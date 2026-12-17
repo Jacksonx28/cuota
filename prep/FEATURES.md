@@ -43,9 +43,17 @@ status column updated at end of Phase 2.
 | 31 | Examples: rent, fees, hospital, trip, event levy, wedding | partial | done |
 | 32 | Mobile-first 390px + desktop | done v1 | done, screenshots phase2 |
 | 33 | Font Awesome, no emojis, no em dashes | done | done |
-| 34 | CCTP cross-chain contributions | missing, stretch | stretch, not Phase 2 |
+| 34 | CCTP cross-chain contributions | missing, stretch | see row 47 |
 | 35 | Muxed bill address | missing, optional | optional, not Phase 2 |
 | 36 | Contribution credit passport | missing, deferred | deferred |
 | 37 | Real pool with real contributors | missing | Jackson recruitment |
 | 38 | Public repo + Vercel deploy | missing | awaiting Jackson approval |
 | 39 | Naira payout | not built, never pitched without licensed partner | unchanged |
+| 40 | Claim-code recovery (browser memory + organiser rotation) | missing | done 2026-12-16, live |
+| 41 | No-trustline beneficiary sponsored setup | missing | done 2026-12-16, 11/11 proof |
+| 42 | Wallet persistence on refresh + wallet menu disconnect | missing | done 2026-12-16/17, live |
+| 43 | Four-page nav, How it works, My bills, mobile sidebar | missing | done 2026-12-16/17, live |
+| 44 | Organiser cancel with full refunds | missing | done 2026-12-16, live |
+| 45 | Contributor exit: 48h delay + majority vote waiver | missing | done 2026-12-16, live |
+| 46 | Cover-my-share links (payer holds refund/withdrawal rights) | designed 2026-12-16 | done 2026-12-17, contract contribute_for + get_cover, 25/25 tests, fresh-wallet proof prep/proof-cover.json |
+| 47 | CCTP cross-chain contributions | stretch | in progress 2026-12-17, see README honest section |

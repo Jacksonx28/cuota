@@ -401,6 +401,9 @@ a:hover { color: var(--text); }
 
 /* ---------- pool page ---------- */
 .pool-layout { display: grid; gap: 32px; align-items: start; padding-top: 40px; }
+.pool-layout > * { min-width: 0; }
+.bill { max-width: 100%; }
+.line-items .who { overflow-wrap: anywhere; }
 @media (min-width: 960px) {
   .pool-layout { grid-template-columns: 1.25fr 1fr; gap: 48px; }
 }

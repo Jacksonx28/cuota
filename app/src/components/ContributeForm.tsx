@@ -4,17 +4,30 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faHandHoldingHeart, faKey, faReceipt } from "@fortawesome/free-solid-svg-icons";
-import { Pool, fmtUsdc, isValidAmount } from "@/lib/cuota";
+import { faHandHoldingHeart, faKey, faReceipt, faHandHoldingHand, faCopy, faCheck } from "@fortawesome/free-solid-svg-icons";
+import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
+import { Pool, coverShareText, fmtUsdc, isValidAmount, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
-import { contribute } from "@/lib/tx";
+import { contribute, contributeFor } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
 import { TxStatus, TxState } from "@/components/TxStatus";
 
-export function ContributeForm({ pool }: { pool: Pool }) {
+export interface CoverRequest {
+  forAddress: string;
+  name: string;
+  amount?: string;
+}
+
+export function ContributeForm({
+  pool,
+  cover,
+}: {
+  pool: Pool;
+  cover?: CoverRequest;
+}) {
   const { signer } = useWallet();
   const router = useRouter();
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(cover?.amount ?? "");
   const [fieldErr, setFieldErr] = useState<string | null>(null);
   const [txState, setTxState] = useState<TxState>({ phase: "idle" });
   const closed = pool.status !== "open" && pool.status !== "funded";
@@ -33,11 +46,15 @@ export function ContributeForm({ pool }: { pool: Pool }) {
       return;
     }
     setFieldErr(null);
-    setTxState({ phase: "pending", label: "Sending your share to the escrow…" });
-    const result = await contribute(signer, pool.id, amount);
+    setTxState({ phase: "pending", label: "Sending to the escrow…" });
+    const result = cover
+      ? await contributeFor(signer, pool.id, cover.forAddress, cover.name, amount)
+      : await contribute(signer, pool.id, amount);
     setTxState({
       phase: "done",
-      label: `Your ${fmtUsdc(n)} USDC is on the bill.`,
+      label: cover
+        ? `${fmtUsdc(n)} USDC is on the bill as ${cover.name}'s share, covered by you.`
+        : `Your ${fmtUsdc(n)} USDC is on the bill.`,
       result,
     });
     if (result.ok) router.refresh();
@@ -46,8 +63,17 @@ export function ContributeForm({ pool }: { pool: Pool }) {
   return (
     <div className="form-card">
       <h2 className="serif" style={{ fontSize: 26, marginBottom: 8 }}>
-        Pay your share
+        {cover ? `Cover ${cover.name}'s share` : "Pay your share"}
       </h2>
+      {cover && !pool.isDemo && !closed && (
+        <p className="hint" role="note">
+          You are covering {cover.name} ({shortAddress(cover.forAddress)}).
+          The bill will show this as {cover.name}&apos;s share, covered by
+          you. Plainly: refund and withdrawal rights stay with you, the
+          payer. If the target is missed or the bill is cancelled, the
+          money returns to your wallet, never to {cover.name}.
+        </p>
+      )}
       {pool.isDemo ? (
         <p className="muted" style={{ marginTop: 0 }}>
           This is the demo bill with sample data. The form shows the real
@@ -87,9 +113,9 @@ export function ContributeForm({ pool }: { pool: Pool }) {
             <div className="field">
               <label htmlFor="amount">Amount (USDC)</label>
               <p className="hint" id="amount-hint">
-                Goes to the escrow, not to the organiser. Refunded in full
-                if the target is missed. Anyone with this link can pay a
-                share. Amounts over the target go to the beneficiary too.
+                {cover
+                  ? `Pay part or all of ${cover.name}'s share. It counts toward the target and any matching threshold. Refunds return to you, the payer.`
+                  : "Goes to the escrow, not to the organiser. Refunded in full if the target is missed. Anyone with this link can pay a share. Amounts over the target go to the beneficiary too."}
               </p>
               <input
                 id="amount"
@@ -117,12 +143,13 @@ export function ContributeForm({ pool }: { pool: Pool }) {
               style={{ width: "100%" }}
             >
               <FontAwesomeIcon icon={faHandHoldingHeart} aria-hidden="true" />
-              {busy ? "Sending…" : "Contribute"}
+              {busy ? "Sending…" : cover ? `Cover ${cover.name}` : "Contribute"}
             </button>
           </form>
           <TxStatus state={txState} />
         </>
       )}
+      {!pool.isDemo && !closed && !cover && <AskToCover pool={pool} />}
       <p style={{ marginTop: 20, display: "flex", gap: 18, flexWrap: "wrap" }}>
         <Link href={`/pool/${pool.id}/claim`}>
           <FontAwesomeIcon icon={faKey} aria-hidden="true" /> Beneficiary claim
@@ -130,6 +157,113 @@ export function ContributeForm({ pool }: { pool: Pool }) {
         <Link href={`/pool/${pool.id}/receipt`}>
           <FontAwesomeIcon icon={faReceipt} aria-hidden="true" /> Final receipt
         </Link>
+      </p>
+    </div>
+  );
+}
+
+
+/** Ask someone to cover my share: builds a link carrying my address,
+ *  display name, and share amount. Whoever pays through it is credited
+ *  on my line, and refund rights stay with them, the payer. */
+function AskToCover({ pool }: { pool: Pool }) {
+  const { signer } = useWallet();
+  const [name, setName] = useState("");
+  const [share, setShare] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const left = Math.max(0, pool.targetUsdc - pool.raisedUsdc);
+
+  function coverUrl(): string | null {
+    if (!signer) {
+      setErr("Connect your wallet first, so the link knows whose share it is.");
+      return null;
+    }
+    if (!name.trim()) {
+      setErr("Add your name, so the bill line says whose share it is.");
+      return null;
+    }
+    if (!isValidAmount(share)) {
+      setErr("Enter your share amount in USDC.");
+      return null;
+    }
+    setErr(null);
+    const q = new URLSearchParams({
+      coverFor: signer.address,
+      coverName: name.trim().slice(0, 40),
+      coverAmount: share,
+    });
+    return `${window.location.origin}/pool/${pool.id}?${q.toString()}`;
+  }
+
+  async function copyLink() {
+    const url = coverUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setErr("Copy failed. Long-press the WhatsApp button to share instead.");
+    }
+  }
+
+  function whatsapp() {
+    const url = coverUrl();
+    if (!url) return;
+    const text = coverShareText(pool, url, name.trim(), share);
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noreferrer");
+  }
+
+  return (
+    <div style={{ marginTop: 24, borderTop: "1px solid var(--line, #e5ddd2)", paddingTop: 18 }}>
+      <h3 className="serif" style={{ fontSize: 20, marginBottom: 6 }}>
+        <FontAwesomeIcon icon={faHandHoldingHand} aria-hidden="true" /> Ask
+        someone to cover me
+      </h3>
+      <p className="hint" style={{ marginTop: 0 }}>
+        Salary delayed, friend fronting you? Send a cover link. They pay
+        part or all of your share, the bill credits your line, and if the
+        bill refunds, the money goes back to them, not you.
+        {left > 0 ? ` ${fmtUsdc(left)} USDC still to go on this bill.` : ""}
+      </p>
+      <div className="field">
+        <label htmlFor="cover-name">Your name on the bill</label>
+        <input
+          id="cover-name"
+          type="text"
+          maxLength={40}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Jackson"
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="cover-share">Your share (USDC)</label>
+        <input
+          id="cover-share"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          value={share}
+          onChange={(e) => setShare(e.target.value)}
+          placeholder="40"
+        />
+      </div>
+      {err && (
+        <p className="field-error" role="alert">
+          {err}
+        </p>
+      )}
+      <p style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: 0 }}>
+        <button type="button" className="btn btn-quiet btn-sm" onClick={copyLink}>
+          <FontAwesomeIcon icon={copied ? faCheck : faCopy} aria-hidden="true" />
+          {copied ? "Cover link copied" : "Copy cover link"}
+        </button>
+        <button type="button" className="btn btn-quiet btn-sm" onClick={whatsapp}>
+          <FontAwesomeIcon icon={faWhatsapp} aria-hidden="true" /> Ask on WhatsApp
+        </button>
       </p>
     </div>
   );
