@@ -9,7 +9,7 @@ import { shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 
 export function WalletButton() {
-  const { signer, note, busy, connectFreighter } = useWallet();
+  const { signer, note, busy, connectFreighter, disconnect } = useWallet();
   return (
     <span style={{ display: "inline-flex", flexDirection: "column", gap: 4 }}>
       <button
@@ -26,6 +26,15 @@ export function WalletButton() {
             ? `${signer.mode === "demo" ? "Demo " : ""}${shortAddress(signer.address)}`
             : "Connect Freighter"}
       </button>
+      {signer && (
+        <button
+          type="button"
+          className="btn btn-quiet btn-sm"
+          onClick={disconnect}
+        >
+          Disconnect
+        </button>
+      )}
       {note && !signer && (
         <span role="status" style={{ fontSize: 13.5, color: "var(--text-muted)", maxWidth: 300 }}>
           {note}
