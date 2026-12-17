@@ -30,8 +30,8 @@ import {
   jsonError,
   rateLimited,
   readPool,
+  assetForPoolToken,
   sponsorKeypair,
-  testAsset,
 } from "@/lib/server/stellar";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +45,7 @@ export async function GET() {
     ok: true,
     sponsorAddress: sponsor.publicKey(),
     assetIssuer: issuer.publicKey(),
+    circleAssetIssuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
     assetCode: "USDC",
   });
 }
@@ -53,8 +54,7 @@ export async function POST(req: Request) {
   if (rateLimited(callerKey(req, "onboard"), 10))
     return jsonError("Too many onboarding attempts. Wait a minute and try again.", 429);
   const sponsor = sponsorKeypair();
-  const asset = testAsset();
-  if (!sponsor || !asset)
+  if (!sponsor)
     return jsonError("The sponsor service is not configured on this server.", 503);
 
   const body = (await req.json().catch(() => null)) as {
@@ -67,6 +67,9 @@ export async function POST(req: Request) {
 
   const pool = await readPool(body.poolId).catch(() => null);
   if (!pool) return jsonError("No bill with this id on the contract.", 404);
+  const asset = assetForPoolToken(pool.token);
+  if (!asset)
+    return jsonError("This bill's token is not one Cuota can sponsor a trustline for.", 400);
   if (!claimCodeMatches(pool, body.claimCode))
     return jsonError("That claim code does not match this bill.", 403);
 

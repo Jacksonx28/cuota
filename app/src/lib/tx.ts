@@ -132,14 +132,14 @@ async function sha256Bytes(text: string): Promise<Uint8Array> {
 
 export async function createPool(
   signer: Signer,
-  input: { title: string; beneficiary: string; target: string; deadline: number; claimCode: string },
+  input: { title: string; beneficiary: string; target: string; deadline: number; claimCode: string; tokenId?: string },
 ): Promise<WriteResult & { poolId?: number }> {
   const S = await import("@stellar/stellar-sdk");
   const hash = await sha256Bytes(input.claimCode);
   const res = await invoke(signer, "create_pool", [
     new S.Address(signer.address).toScVal(),
     new S.Address(input.beneficiary).toScVal(),
-    new S.Address(TOKEN_ID).toScVal(),
+    new S.Address(input.tokenId ?? TOKEN_ID).toScVal(),
     S.nativeToScVal(input.title, { type: "string" }),
     S.nativeToScVal(toBaseUnits(input.target), { type: "i128" }),
     S.nativeToScVal(BigInt(input.deadline), { type: "u64" }),
@@ -295,12 +295,17 @@ export type BeneficiarySetup = "missing-account" | "needs-trustline" | "ready";
  */
 export async function checkBeneficiarySetup(
   address: string,
+  tokenId?: string,
 ): Promise<{ setup: BeneficiarySetup; assetIssuer: string } | null> {
   try {
     const status = await fetch("/api/sponsor/onboard").then((r) =>
       r.json().catch(() => ({})),
     );
-    const assetIssuer = (status as { assetIssuer?: string }).assetIssuer;
+    const { CIRCLE_USDC_SAC } = await import("@/lib/cuota");
+    const assetIssuer =
+      tokenId === CIRCLE_USDC_SAC
+        ? (status as { circleAssetIssuer?: string }).circleAssetIssuer
+        : (status as { assetIssuer?: string }).assetIssuer;
     if (!assetIssuer) return null;
     const S = await import("@stellar/stellar-sdk");
     const horizon = new S.Horizon.Server(

@@ -9,7 +9,7 @@ import {
   faHandHoldingHeart,
 } from "@fortawesome/free-solid-svg-icons";
 import Link from "next/link";
-import { Pool, generateClaimCode, isValidAmount, saveClaimCode } from "@/lib/cuota";
+import { CIRCLE_USDC_SAC, Pool, TOKEN_ID, generateClaimCode, isValidAmount, saveClaimCode } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { createPool, fundMatch } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
@@ -33,6 +33,7 @@ export default function CreatePage() {
   const [claimCode, setClaimCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [useMatch, setUseMatch] = useState(false);
+  const [tokenChoice, setTokenChoice] = useState<"demo" | "circle">("demo");
   const [matchAmount, setMatchAmount] = useState("");
   const [matchThreshold, setMatchThreshold] = useState("");
   const [errors, setErrors] = useState<Errors>({});
@@ -102,6 +103,7 @@ export default function CreatePage() {
       target,
       deadline: deadlineSec,
       claimCode,
+      tokenId: tokenChoice === "circle" ? CIRCLE_USDC_SAC : TOKEN_ID,
     });
     if (!res.ok || res.poolId === undefined) {
       setTxState({ phase: "done", label: "", result: res });
@@ -113,7 +115,7 @@ export default function CreatePage() {
       title: title.trim(),
       organizer: signer.address,
       beneficiary: beneficiary.trim(),
-      tokenId: "",
+      tokenId: tokenChoice === "circle" ? CIRCLE_USDC_SAC : TOKEN_ID,
       targetUsdc: Number(target),
       contributedUsdc: 0,
       raisedUsdc: 0,
@@ -274,6 +276,26 @@ export default function CreatePage() {
               New code
             </button>
           </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="token-choice">Bill currency</label>
+          <p className="hint" id="token-hint">
+            Demo USDC is funded free in one click, best for trying Cuota.
+            Circle USDC (testnet) also accepts cross-chain contributions
+            from Base Sepolia and Solana devnet via CCTP, but contributors
+            need real testnet Circle USDC and the beneficiary needs a
+            Circle USDC trustline to claim.
+          </p>
+          <select
+            id="token-choice"
+            value={tokenChoice}
+            onChange={(e) => setTokenChoice(e.target.value as "demo" | "circle")}
+            aria-describedby="token-hint"
+          >
+            <option value="demo">Demo USDC (free test funds)</option>
+            <option value="circle">Circle USDC testnet (CCTP-ready)</option>
+          </select>
         </div>
 
         <div className="field">

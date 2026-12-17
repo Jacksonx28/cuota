@@ -9,6 +9,7 @@ import {
   faLock,
   faDoorOpen,
   faHandHoldingHand,
+  faBridgeCircleCheck,
 } from "@fortawesome/free-solid-svg-icons";
 
 export const metadata = {
@@ -52,6 +53,11 @@ const steps = [
     icon: faHandHoldingHand,
     title: "Ask someone to cover your share",
     body: "Tap Ask someone to cover me on the bill and send the link. A friend can pay part or all of your share, and the bill credits your line: your share, covered by them. Plainly: refund and withdrawal rights follow the money, so they stay with the payer. If the target is missed or the bill is cancelled, the refund returns to the payer's wallet, never to the covered person. Covered money counts toward the target and any matching threshold like any contribution.",
+  },
+  {
+    icon: faBridgeCircleCheck,
+    title: "Pay from another chain (testnet beta)",
+    body: "A bill created in Circle USDC can be paid from Base Sepolia or Solana devnet through Circle CCTP. You burn USDC there with hook data naming the bill, Circle attests, and Cuota's adapter mints and credits your line in one Stellar transaction. If the bill has closed by then, the money returns to your fallback address. No person or server holds it in between. Honest state: deployed and unit-proven, end-to-end testnet burn still pending, small test amounts only.",
   },
   {
     icon: faLock,

@@ -56,4 +56,4 @@ status column updated at end of Phase 2.
 | 44 | Organiser cancel with full refunds | missing | done 2026-12-16, live |
 | 45 | Contributor exit: 48h delay + majority vote waiver | missing | done 2026-12-16, live |
 | 46 | Cover-my-share links (payer holds refund/withdrawal rights) | designed 2026-12-16 | done 2026-12-17, contract contribute_for + get_cover, 25/25 tests, fresh-wallet proof prep/proof-cover.json |
-| 47 | CCTP cross-chain contributions | stretch | in progress 2026-12-17, see README honest section |
+| 47 | CCTP cross-chain contributions | stretch | done as testnet beta 2026-12-17: adapter CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7, relayer endpoint, hook builder UI, Circle-USDC pool creation, sponsored Circle trustline; unit-proven execute/reconcile, live rejection proof 8/8; end-to-end burn unproven (captcha faucets), labelled beta |

@@ -14,7 +14,7 @@ const PASS = S.Networks.TESTNET;
 const rpc = new S.rpc.Server(RPC);
 const horizon = new S.Horizon.Server(HORIZON);
 const U = 10_000_000n;
-const CONTRACT = 'CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF';
+const CONTRACT = 'CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B';
 const TOKEN = 'CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK';
 const proof = { network: 'testnet', phase: 2, startedAt: new Date().toISOString(), contractId: CONTRACT, tokenId: TOKEN, txs: {}, checks: {} };
 const log = (...a) => console.log(...a);

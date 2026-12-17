@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 import * as S from "@stellar/stellar-sdk";
-import { CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL, normalizeClaimCode } from "@/lib/cuota";
+import { CIRCLE_USDC_ISSUER, CIRCLE_USDC_SAC, CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL, TOKEN_ID, normalizeClaimCode } from "@/lib/cuota";
 
 export const rpc = new S.rpc.Server(RPC_URL);
 export const horizon = new S.Horizon.Server(HORIZON_URL);
@@ -30,6 +30,7 @@ export function testAsset(): S.Asset | null {
 export interface RawPool {
   organizer: string;
   beneficiary: string;
+  token: string;
   claimHashHex: string;
   target: bigint;
   totalContributed: bigint;
@@ -56,6 +57,7 @@ export async function readPool(poolId: number): Promise<RawPool | null> {
   return {
     organizer: String(raw.organizer ?? ""),
     beneficiary: String(raw.beneficiary ?? ""),
+    token: String(raw.token ?? ""),
     claimHashHex: Buffer.isBuffer(hash)
       ? hash.toString("hex")
       : Buffer.from(hash as Uint8Array).toString("hex"),
@@ -63,6 +65,12 @@ export async function readPool(poolId: number): Promise<RawPool | null> {
     totalContributed: BigInt(raw.total_contributed as bigint),
     claimed: raw.claimed === true,
   };
+}
+
+export function assetForPoolToken(token: string): S.Asset | null {
+  if (token === CIRCLE_USDC_SAC) return new S.Asset("USDC", CIRCLE_USDC_ISSUER);
+  if (token === TOKEN_ID) return testAsset();
+  return null;
 }
 
 export function claimCodeMatches(pool: RawPool, claimCode: string): boolean {

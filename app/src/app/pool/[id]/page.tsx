@@ -9,6 +9,7 @@ import { PoolActions } from "@/components/PoolActions";
 import { OrganizerPanel } from "@/components/OrganizerPanel";
 import { WithdrawalPanel } from "@/components/WithdrawalPanel";
 import { ShareBill } from "@/components/ShareBill";
+import { CctpPanel } from "@/components/CctpPanel";
 import { DEMO_POOL, fetchPool, fmtUsdc } from "@/lib/cuota";
 
 export const dynamic = "force-dynamic";
@@ -128,6 +129,7 @@ export default async function PoolPage({
           <PoolActions pool={pool} />
           <OrganizerPanel pool={pool} />
           <WithdrawalPanel pool={pool} />
+          <CctpPanel pool={pool} />
           <ShareBill pool={pool} />
         </div>
       </div>

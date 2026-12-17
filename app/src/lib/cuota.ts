@@ -14,11 +14,21 @@ export const HORIZON_URL =
 /** Deployed testnet contract (Phase 1 proof); env can override. */
 export const CONTRACT_ID =
   process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
-  "CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF";
+  "CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B";
 /** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
 export const TOKEN_ID =
   process.env.NEXT_PUBLIC_TOKEN_ID ??
   "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK";
+export const CCTP_ADAPTER_ID =
+  process.env.NEXT_PUBLIC_CCTP_ADAPTER_ID ?? "CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7";
+/** Circle USDC SAC on Stellar testnet: the only token CCTP mints into. */
+export const CIRCLE_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+export const CIRCLE_USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+export const CCTP_FORWARDER = "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ";
+/** Forwarder raw contract id bytes, hex: mintRecipient and
+ *  destinationCaller on the source chain, both, or funds strand. */
+export const CCTP_FORWARDER_RAW_HEX =
+  "3de86ac50b47eaf2840fe23e48179551660fd1072fba6f445d4a6bd7af4ab93e";
 export const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 export const EXPLORER_TX = "https://stellar.expert/explorer/testnet/tx";
 export const EXPLORER_ACCOUNT =
@@ -55,7 +65,8 @@ export interface PoolEvent {
     | "withdraw_approve"
     | "withdraw"
     | "withdraw_cancel"
-    | "cover";
+    | "cover"
+    | "cctp_contribute";
   address?: string;
   coveredFor?: string;
   coveredName?: string;
@@ -127,6 +138,9 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   20: "Withdrawal is not eligible yet. Wait for the 48 hour delay, or get a majority of the other contributors to approve.",
   21: "The target has been met, so exits are void. The money now belongs to the beneficiary claim path.",
   22: "Only another contributor to this bill can vote on that exit.",
+  24: "Only the CCTP adapter can credit a cross-chain mint.",
+  25: "That CCTP mint was already credited. It cannot count twice.",
+  26: "Cross-chain contributions need a Circle USDC bill. This bill uses the demo token.",
   23: "Covering your own share is just a contribution. Use the normal form, or send the cover link to someone else.",
   12: "Refunds are not available for this bill right now.",
   13: "This bill already has a matching pledge.",
@@ -199,12 +213,14 @@ export async function fetchPool(id: string): Promise<PoolResult> {
     const events = await fetchPoolEvents(numericId, pool.createdAt).catch(() => []);
     pool.events = events;
     pool.contributions = events
-      .filter((e) => (e.kind === "contribute" || e.kind === "cover") && e.address)
+      .filter((e) => (e.kind === "contribute" || e.kind === "cover" || e.kind === "cctp_contribute") && e.address)
       .map((e) => ({
         label:
           e.kind === "cover"
             ? `${e.coveredName ?? "A friend"}'s share, covered by ${shortAddress(e.address as string)}`
-            : shortAddress(e.address as string),
+            : e.kind === "cctp_contribute"
+              ? `${shortAddress(e.address as string)} via CCTP`
+              : shortAddress(e.address as string),
         address: e.address as string,
         amount: e.amountUsdc ?? 0,
         txHash: e.txHash,
@@ -439,6 +455,27 @@ export function coverShareText(
   ].join("\n");
 }
 
+/** CCTP hook data: Circle frame (forwardRecipient = adapter) plus the
+ *  Cuota payload (version, pool, contributor, fallback). The payer signs
+ *  this on the source chain, so nobody can redirect the credit later. */
+export function buildCctpHookHex(
+  poolId: string,
+  contributor: string,
+  fallback: string,
+): string {
+  const frame = new Uint8Array(88);
+  new DataView(frame.buffer).setUint32(28, 56, false);
+  frame.set(new TextEncoder().encode(CCTP_ADAPTER_ID), 32);
+  const payload = new Uint8Array(121);
+  payload[0] = 1;
+  new DataView(payload.buffer).setBigUint64(1, BigInt(poolId), false);
+  payload.set(new TextEncoder().encode(contributor), 9);
+  payload.set(new TextEncoder().encode(fallback), 65);
+  return [...frame, ...payload]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 /* ---------- demo bill (sample data, always labelled) ---------- */
 
 export const DEMO_POOL: Pool = {
@@ -526,7 +563,7 @@ export async function fetchMyBills(address: string): Promise<MyBill[]> {
         if (first === address) add(poolId, "Contributor");
         if (second === address) add(poolId, "Covered");
       } else if (first === address) {
-        if (kind === "contribute") add(poolId, "Contributor");
+        if (kind === "contribute" || kind === "cctp_contribute") add(poolId, "Contributor");
         else if (kind === "match_funded" || kind === "match_unlock" || kind === "match_refund") add(poolId, "Matcher");
         else if (kind === "claim") add(poolId, "Beneficiary");
         else if (kind === "refund") add(poolId, "Contributor");

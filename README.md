@@ -42,11 +42,15 @@ the beneficiary can claim without ever buying XLM.
 ## Testnet proof
 
 Current live contract (2026-12-17, with claim-code rotation, organiser
-cancel, contributor withdrawal delay with vote waiver, and cover-my-share):
+cancel, contributor withdrawal delay with vote waiver, cover-my-share,
+and CCTP crediting):
 
 | Item | Value |
 |---|---|
-| Cuota contract | `CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF` |
+| Cuota contract | `CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B` |
+| CCTP adapter contract | `CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7` |
+| Adapter deploy | `fdda7015425e4665eb2cee6840949fd742b6bd58506b61823016b33ceff51ad6` |
+| Circle-USDC pool created | `d05979490e71e3cbefb0d06c3f9a8f950dfa6af968534aa686e60783fb0de84c` |
 | Cover contribution (60, unlocked match 40) | `001576101275b4eb3412c11ffd94e9dc3e90c83b75064e584edf9019a4916d80` |
 | Claim incl. covered money + match (100) | `9a6cf3e71a997b11d573b6efcf107b6160733535cedae26e654ea712f7107e96` |
 | Missed-target refund to payer (30) | `9df5235769e110f433eeb9a7ea878b72bf247d39f7c6fe7ede76bc22a8f46248` |
@@ -61,7 +65,14 @@ cancelled pools; the covered person with no money of their own could not
 vote on the payer's exit; the payer withdrew the covered share after a
 majority vote waiver. Contract tests 25/25.
 
-Previous contract (2026-12-16, superseded by the contract above):
+Cover-my-share contract (2026-12-17, superseded by the contract above;
+cover proof hashes below belong to it):
+
+| Item | Value |
+|---|---|
+| Cover contract | `CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF` |
+
+Previous contract (2026-12-16, superseded):
 
 | Item | Value |
 |---|---|
@@ -174,9 +185,33 @@ refusing anything that is not exactly that claim. Pool pages carry share
 links, a QR code, WhatsApp-ready text, a beneficiary claim link, and
 per-pool Open Graph metadata.
 
-## Not built yet
+## Cross-chain contributions (CCTP, testnet beta)
 
-- Cross-chain contributions via Circle CCTP (stretch).
+A bill created in Circle USDC (testnet) can be paid from Base Sepolia or
+Solana devnet. The payer burns USDC with `depositForBurnWithHook`:
+destination domain 27 (Stellar), mintRecipient and destinationCaller both
+set to Circle's CctpForwarder raw id, and hook data naming the Cuota
+adapter plus a payload with the pool id, contributor, and fallback
+address. Circle attests; anyone (the site relayer does it for you) calls
+the adapter's `execute(message, attestation)`, which validates the whole
+message on-chain, calls the forwarder, measures the minted delta, and
+credits the pool in the same Stellar transaction. If the bill has
+closed, the money returns to the fallback address instead. If a mint is
+submitted directly, bypassing the adapter flow, `reconcile(message)`
+flushes it the same way. No person or server holds the money; it moves
+forwarder to adapter to escrow inside one transaction, and the adapter
+has no admin, sweep, or redirect function.
+
+Honest state: adapter and relayer are deployed on testnet and the
+execute/reconcile logic is proven in unit tests with a mock forwarder
+and the real Cuota contract (27 + 2 tests), plus live rejection proofs
+(`prep/proof-cctp.json`, 8/8 rows: wiring, garbage rejected, well-formed
+message passes adapter parsing and fails only at Circle attestation).
+An end-to-end burn has not landed yet: testnet USDC and Base Sepolia ETH
+faucets are captcha/account gated, so that leg is labelled beta in the
+UI and small test amounts only.
+
+## Not built yet
 - Muxed bill addresses for memo-free attribution (optional).
 - Contribution credit passport (deferred).
 - Naira payout. Cuota does not pay naira today; that needs a licensed

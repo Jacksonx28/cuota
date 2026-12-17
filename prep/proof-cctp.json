@@ -1,0 +1,67 @@
+{
+  "network": "testnet",
+  "feature": "cctp-adapter",
+  "startedAt": "2026-12-17T15:18:49.082Z",
+  "forwarder": "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+  "transmitter": "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
+  "usdcSac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "rows": [
+    {
+      "name": "cuota deployed at predicted address",
+      "ok": true,
+      "detail": "CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B"
+    },
+    {
+      "name": "adapter deployed at predicted address",
+      "ok": true,
+      "detail": "CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7"
+    },
+    {
+      "name": "cuota names adapter immutably",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "adapter names cuota immutably",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Circle-USDC pool created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "garbage execute rejected in simulation",
+      "ok": true,
+      "detail": "HostError: Error(Contract, #4)"
+    },
+    {
+      "name": "garbage reconcile rejected in simulation",
+      "ok": true,
+      "detail": "HostError: Error(Contract, #4)"
+    },
+    {
+      "name": "well-formed message passes adapter parse, fails at forwarder attestation",
+      "ok": true,
+      "detail": "HostError: Error(Contract, #7304)"
+    }
+  ],
+  "txs": {
+    "upload_cuota_wasm": "ab6c2a0db507d3fa9a16fbdbf2d07c5d321e2fad419957bebbafa99986e5c507",
+    "upload_adapter_wasm": "e7366182628db6506e54d83a285f34e1d923ac39c5e6b49b744d08a15dafde79",
+    "deploy_cuota": "3de4585bad6e08aace414230daadd1e7de18584473dd74270e52e981fb899b3a",
+    "deploy_adapter": "fdda7015425e4665eb2cee6840949fd742b6bd58506b61823016b33ceff51ad6",
+    "create_usdc_pool": "d05979490e71e3cbefb0d06c3f9a8f950dfa6af968534aa686e60783fb0de84c"
+  },
+  "cuotaContractId": "CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B",
+  "adapterContractId": "CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7",
+  "beneficiary": "GALEYTH2XADPCY7PZOVGPXBLHZHGVT3CL5V2KZUZR47MWB7QRE4SWX56",
+  "poolId": 0,
+  "hookHex": "0000000000000000000000000000000000000000000000000000000000000038434443424a554c3335544d4c4c4942334944414e4c42344d524c4f444d5759354342574432434d524548494b47414a5a34463755475a46370100000000000000004744454432504b4b583659543237363548545946444e3442415045564a585a5a5235534e5444463436365a514749575949574251445a54544744454432504b4b583659543237363548545946444e3442415045564a585a5a5235534e5444463436365a514749575949574251445a5454",
+  "wellFormedError": "HostError: Error(Contract, #7304)",
+  "finishedAt": "2026-12-17T15:19:35.523Z",
+  "passed": 8,
+  "total": 8,
+  "unproven": "End-to-end burn on Base Sepolia/Solana devnet + Circle attestation + mint: needs captcha-gated Circle faucet USDC and Base Sepolia ETH. Adapter execute/reconcile logic proven in unit tests with mock forwarder/transmitter and real Cuota (contracts/cctp-adapter)."
+}

@@ -12,6 +12,16 @@
 //! sha256 claim-code hash fixed at creation; the code is single-use because
 //! the pool is marked claimed before any transfer.
 //!
+//! CCTP: `credit_cctp` records a contribution already minted into this
+//! contract by Circle CCTP and forwarded by the immutable adapter
+//! contract fixed in the constructor. Only that adapter may call it,
+//! each CCTP nonce credits once, and the pool token must be the Circle
+//! USDC SAC fixed in the constructor. The adapter transfers the minted
+//! USDC here in the same invocation before crediting; if the pool cannot
+//! accept it, the adapter returns it to the contributor fallback instead
+//! and never calls this. No person or server holds the money: it moves
+//! forwarder -> adapter -> escrow inside one Stellar transaction.
+//!
 //! Cover-my-share: `contribute_for` lets a payer cover another person's
 //! share. The PAYER is the contributor of record: refund, withdrawal and
 //! vote rights follow the money, never the covered person. The covered
@@ -66,6 +76,9 @@ pub enum Error {
     ExitVoidTargetMet = 21,
     InvalidVoter = 22,
     InvalidCover = 23,
+    WrongAdapter = 24,
+    CctpNonceUsed = 25,
+    WrongToken = 26,
 }
 
 #[contracttype]
@@ -111,6 +124,9 @@ enum DataKey {
     WithdrawalRequest(u64, Address),
     WithdrawalVote(u64, Address, Address),
     Cover(u64, Address, Address),
+    CctpAdapter,
+    UsdcSac,
+    CctpNonce(BytesN<32>),
 }
 
 /// Cover-my-share attribution for one (payer, covered-for) pair.
@@ -128,6 +144,19 @@ pub struct Cuota;
 
 #[contractimpl]
 impl Cuota {
+    /// Immutable wiring: the only adapter allowed to credit CCTP mints,
+    /// and the Circle USDC SAC those mints arrive in. Set once at deploy;
+    /// there is no setter, so nobody can repoint crediting later.
+    pub fn __constructor(env: Env, cctp_adapter: Address, usdc_sac: Address) {
+        env.storage().instance().set(&DataKey::CctpAdapter, &cctp_adapter);
+        env.storage().instance().set(&DataKey::UsdcSac, &usdc_sac);
+        extend_instance_ttl(&env);
+    }
+
+    pub fn cctp_adapter(env: Env) -> Option<Address> {
+        env.storage().instance().get(&DataKey::CctpAdapter)
+    }
+
     /// Create a pool. Returns its pool_id (monotonic u64 counter from 0).
     ///
     /// `claim_hash` is sha256 of the claim code the beneficiary will present.
@@ -294,6 +323,64 @@ impl Cuota {
             amount,
             Some((covered_for, covered_name)),
         )
+    }
+
+    /// Credit a CCTP-minted contribution. Adapter-only: the adapter has
+    /// already transferred `amount` of Circle USDC into this contract in
+    /// the same invocation (minted by Circle's forwarder, balance-delta
+    /// measured by the adapter). Records the contribution exactly like
+    /// `contribute`, so refund, withdrawal, vote, and match rules follow
+    /// the contributor. Each CCTP nonce credits at most once.
+    pub fn credit_cctp(
+        env: Env,
+        pool_id: u64,
+        contributor: Address,
+        amount: i128,
+        source_domain: u32,
+        nonce: BytesN<32>,
+    ) -> Result<i128, Error> {
+        let adapter: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::CctpAdapter)
+            .ok_or(Error::WrongAdapter)?;
+        adapter.require_auth();
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let pool = load_pool(&env, pool_id)?;
+        let usdc_sac: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::UsdcSac)
+            .ok_or(Error::WrongToken)?;
+        if pool.token != usdc_sac {
+            return Err(Error::WrongToken);
+        }
+        if pool.cancelled {
+            return Err(Error::PoolCancelled);
+        }
+        if pool.claimed {
+            return Err(Error::AlreadyClaimed);
+        }
+        if env.ledger().timestamp() > pool.deadline {
+            return Err(Error::DeadlinePassed);
+        }
+        let nonce_key = DataKey::CctpNonce(nonce.clone());
+        if env.storage().persistent().get::<_, bool>(&nonce_key).unwrap_or(false) {
+            return Err(Error::CctpNonceUsed);
+        }
+        env.storage().persistent().set(&nonce_key, &true);
+        env.storage()
+            .persistent()
+            .extend_ttl(&nonce_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        // Record without pulling a transfer: funds already arrived.
+        let total = record_contribution(&env, pool_id, &contributor, amount)?;
+        env.events().publish(
+            (Symbol::new(&env, "cctp_contribute"), pool_id),
+            (contributor, amount, total, source_domain, nonce),
+        );
+        Ok(total)
     }
 
     /// Claim the pool to its immutable beneficiary.
@@ -730,6 +817,37 @@ fn contribute_inner(
     Ok(pool.total_contributed)
 }
 
+/// Record a contribution whose funds are already in the contract
+/// (CCTP credit path). Same accounting and match-unlock as contribute.
+fn record_contribution(
+    env: &Env,
+    pool_id: u64,
+    contributor: &Address,
+    amount: i128,
+) -> Result<i128, Error> {
+    let mut pool = load_pool(env, pool_id)?;
+    let key = DataKey::Contribution(pool_id, contributor.clone());
+    let previous: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+    let new_contribution = previous.checked_add(amount).ok_or(Error::Overflow)?;
+    pool.total_contributed = pool
+        .total_contributed
+        .checked_add(amount)
+        .ok_or(Error::Overflow)?;
+    if previous == 0 && !pool.contributors.contains(contributor) {
+        pool.contributors.push_back(contributor.clone());
+    }
+    env.storage().persistent().set(&key, &new_contribution);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    let unlocked_now = maybe_unlock_match(env, pool_id, &mut pool);
+    save_pool(env, pool_id, &pool);
+    if unlocked_now {
+        publish_match_unlock(env, pool_id, &pool);
+    }
+    Ok(pool.total_contributed)
+}
+
 fn withdrawal_vote_count(env: &Env, pool_id: u64, contributor: &Address) -> u32 {
     let pool = match load_pool(env, pool_id) { Ok(p) => p, Err(_) => return 0 };
     pool.contributors.iter()
@@ -829,6 +947,7 @@ mod test {
         alice: Address,
         bob: Address,
         matcher: Address,
+        adapter: Address,
     }
 
     fn setup() -> Setup {
@@ -836,12 +955,12 @@ mod test {
         env.mock_all_auths();
         env.ledger().set_timestamp(NOW);
 
-        let contract_id = env.register(Cuota, ());
-
         let token_admin = Address::generate(&env);
         let token_id = env
             .register_stellar_asset_contract_v2(token_admin)
             .address();
+        let adapter = Address::generate(&env);
+        let contract_id = env.register(Cuota, (adapter.clone(), token_id.clone()));
 
         let s = Setup {
             organizer: Address::generate(&env),
@@ -849,6 +968,7 @@ mod test {
             alice: Address::generate(&env),
             bob: Address::generate(&env),
             matcher: Address::generate(&env),
+            adapter,
             env,
             contract_id,
             token_id,
@@ -1431,5 +1551,44 @@ mod test {
         // Bob is the only other contributor: his vote is a majority.
         assert_eq!(client(&s).approve_withdrawal(&id2, &s.alice, &s.bob), 1);
         assert_eq!(client(&s).withdraw(&id2, &s.alice), 300);
+    }
+    #[test]
+    fn credit_cctp_records_like_contribution_and_replay_rejected() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        client(&s).fund_match(&id, &s.matcher, &400, &600, &MATCH_DEADLINE);
+        let nonce = BytesN::from_array(&s.env, &[7u8; 32]);
+        // Adapter has already transferred the minted USDC in; simulate by
+        // minting straight to the contract, as the adapter transfer would.
+        mint(&s, &s.contract_id, 600);
+        let total = client(&s).credit_cctp(&id, &s.alice, &600, &6, &nonce);
+        assert_eq!(total, 600);
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 600);
+        assert!(client(&s).get_pool(&id).match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 1_000);
+        // Replay of the same nonce credits nothing.
+        let res = client(&s).try_credit_cctp(&id, &s.alice, &600, &6, &nonce);
+        assert_eq!(res, Err(Ok(Error::CctpNonceUsed)));
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 600);
+        // Claim pays beneficiary incl. CCTP money and match.
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+    }
+
+    #[test]
+    fn credit_cctp_requires_adapter_auth_and_open_usdc_pool() {
+        let s = setup();
+        let id = create(&s, 1_000);
+        let nonce = BytesN::from_array(&s.env, &[9u8; 32]);
+        // Without adapter auth the credit fails.
+        s.env.set_auths(&[]);
+        let res = client(&s).try_credit_cctp(&id, &s.alice, &100, &5, &nonce);
+        assert!(res.is_err());
+        s.env.mock_all_auths();
+        // Cancelled pool rejects credit, nonce not consumed by the failure
+        // path check order: cancel first, then credit.
+        client(&s).cancel_pool(&id, &s.organizer);
+        let res = client(&s).try_credit_cctp(&id, &s.alice, &100, &5, &nonce);
+        assert_eq!(res, Err(Ok(Error::PoolCancelled)));
+        assert_eq!(client(&s).get_contribution(&id, &s.alice), 0);
     }
 }

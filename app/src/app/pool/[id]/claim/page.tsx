@@ -60,7 +60,7 @@ export default function ClaimPage({
       return;
     }
     let live = true;
-    checkBeneficiarySetup(pool.beneficiary).then((res) => {
+    checkBeneficiarySetup(pool.beneficiary, pool.tokenId).then((res) => {
       if (live) setSetup(res?.setup ?? null);
     });
     return () => {
@@ -86,7 +86,7 @@ export default function ClaimPage({
           ? "Adding the test USDC trustline, reserve sponsored. Sign once in your wallet…"
           : "Sponsoring your account setup at zero XLM. Sign once in your wallet…",
     });
-    const checked = await checkBeneficiarySetup(signer.address);
+    const checked = await checkBeneficiarySetup(signer.address, pool?.tokenId);
     if (!checked) {
       setTxState({
         phase: "done",
@@ -130,7 +130,7 @@ export default function ClaimPage({
     // one for the trustline and one for the claim itself.
     let effectiveSetup = setup;
     if (effectiveSetup !== "ready" && isBeneficiary) {
-      const checked = await checkBeneficiarySetup(signer.address);
+      const checked = await checkBeneficiarySetup(signer.address, pool?.tokenId);
       if (checked) {
         effectiveSetup = checked.setup;
         setSetup(checked.setup);
