@@ -12,6 +12,8 @@ import {
   faCopy,
   faHouse,
   faListUl,
+  faMoon,
+  faSun,
   faReceipt,
   faRightFromBracket,
   faWallet,
@@ -143,6 +145,45 @@ export function WalletButton() {
   );
 }
 
+
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  useEffect(() => {
+    const current = document.documentElement.dataset.theme;
+    setTheme(current === "dark" ? "dark" : "light");
+    const observer = new MutationObserver(() => {
+      setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  const flip = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    document.documentElement.style.colorScheme = next;
+    try { localStorage.setItem("cuota-theme", next); } catch {}
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute("content", next === "dark" ? "#0d1730" : "#294fdb");
+    });
+    setTheme(next);
+  };
+  return (
+    <button
+      type="button"
+      className={`theme-toggle ${className}`}
+      onClick={flip}
+      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      aria-pressed={theme === "dark"}
+      title={theme === "dark" ? "Light mode" : "Dark mode"}
+    >
+      <FontAwesomeIcon icon={theme === "dark" ? faSun : faMoon} aria-hidden="true" />
+      {className.includes("theme-toggle-sidebar") && (
+        <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+      )}
+    </button>
+  );
+}
+
 const NAV_LINKS = [
   { href: "/", label: "Home", icon: faHouse },
   { href: "/create", label: "Start a bill", icon: faReceipt },
@@ -226,6 +267,7 @@ export function Header() {
             </Link>
           ))}
         </nav>
+        <ThemeToggle />
         <span className="header-wallet">
           <WalletButton />
         </span>
@@ -287,6 +329,7 @@ export function Header() {
                 </Link>
               ))}
             </nav>
+            <ThemeToggle className="theme-toggle-sidebar" />
             <div className="sidebar-bottom">
               <span className="eyebrow">YOUR PEOPLE. ONE PURPOSE.</span>
               <p>One bill. Every share accounted for.</p>

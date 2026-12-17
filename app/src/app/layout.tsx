@@ -12,6 +12,8 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 import "./redesign.css";
 import "./refinements.css";
+import "./dark.css";
+import "./motion-flat.css";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
@@ -51,13 +53,25 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport = { themeColor: "#294fdb" };
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#294fdb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1730" },
+  ],
+};
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("cuota-theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme="light";}})();`,
+          }}
+        />
+      </head>
       <body>
         <WalletProvider>
           <a className="skip-link" href="#main-content">

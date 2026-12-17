@@ -796,7 +796,7 @@ em,
 }
 .usecase-list {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 14px;
 }
 .usecase-card {
@@ -3057,24 +3057,6 @@ em,
     padding: 17px;
     min-height: 190px;
     border-radius: 13px;
-  }
-  .usecase-card:last-child {
-    grid-column: 1/-1;
-    display: grid;
-    grid-template-columns: 36px 1fr;
-    column-gap: 15px;
-    min-height: auto;
-    align-items: center;
-    padding: 20px;
-  }
-  .usecase-card:last-child .usecase-number {
-    display: none;
-  }
-  .usecase-card:last-child .usecase-icon {
-    margin: 0;
-  }
-  .usecase-card:last-child h3 {
-    max-width: none;
   }
   .usecase-card small {
     font-size: 9px;

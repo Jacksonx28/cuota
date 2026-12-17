@@ -1,0 +1,139 @@
+/* Flat design + click/card motion. Loaded last.
+   Jackson: no shadows on highlights and cards, borders instead;
+   slide in/out transitions between clicks and cards. */
+
+/* ---- flat: remove card/highlight shadows site-wide ---- */
+.usecase-card, .usecase-card:hover,
+.feature-card, .feature-card:hover,
+.form-card, .bill, .state-card, .step, .empty-bills,
+.bill-skeleton-card, .wallet-menu, .mobile-sidebar,
+.flow2-node, .flow2-node.is-active, .flow2-contract,
+.flow-node, .flow-node.is-active, .flow-node:hover,
+.flow-safe, .flow-safe.is-active, .flow-safe:hover,
+.story-ticket, .person-chip, .film-fallback,
+.sidebar-nav a, .sidebar-nav a.sidebar-link-active,
+.site-nav a, .btn, .btn-primary, .btn-quiet, .btn-lime,
+.theme-toggle, .nav-toggle, .quick-amounts button,
+.bill-filters button, .flow-step-buttons button,
+.flow2-steps button, .film-endings button,
+.claim-banner, .closing-cta, .honest-section,
+.outcome-options article, .note-card, .aside-note,
+.faq-list details, .receipt-artboard, .empty-art-ticket {
+  box-shadow: none !important;
+}
+.share-receipt { filter: none !important; }
+.status-dot { box-shadow: none !important; }
+.site-nav a[aria-current="page"] { box-shadow: none; border-bottom: 3px solid var(--marigold); }
+.sidebar-nav a.sidebar-link-active { border: 1.5px solid var(--blue); }
+
+/* ---- motion ---- */
+@keyframes cuota-page-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+main { animation: cuota-page-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes cuota-card-in {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.usecase-card {
+  animation: cuota-card-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, background-color 0.3s;
+}
+.usecase-card:nth-child(1) { animation-delay: 0.02s; }
+.usecase-card:nth-child(2) { animation-delay: 0.08s; }
+.usecase-card:nth-child(3) { animation-delay: 0.14s; }
+.usecase-card:nth-child(4) { animation-delay: 0.2s; }
+.usecase-card:nth-child(5) { animation-delay: 0.26s; }
+.usecase-card:nth-child(6) { animation-delay: 0.32s; }
+.usecase-card:active { transform: translateY(-2px) scale(0.985); }
+.feature-card, .step, .state-card {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, background-color 0.3s;
+}
+.feature-card:active, .step:active { transform: scale(0.99); }
+
+/* sidebar: smoother slide + staggered links */
+.mobile-sidebar { animation: sidebar-slide 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+.sidebar-overlay { animation: sidebar-fade 0.3s ease-out; }
+@keyframes cuota-link-in {
+  from { opacity: 0; transform: translateX(26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.sidebar-nav a {
+  animation: cuota-link-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: background-color 0.25s, border-color 0.25s, transform 0.2s;
+}
+.sidebar-nav a:nth-child(1) { animation-delay: 0.06s; }
+.sidebar-nav a:nth-child(2) { animation-delay: 0.12s; }
+.sidebar-nav a:nth-child(3) { animation-delay: 0.18s; }
+.sidebar-nav a:nth-child(4) { animation-delay: 0.24s; }
+.sidebar-nav a:active { transform: scale(0.98); }
+.theme-toggle-sidebar { animation: cuota-link-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both; }
+
+/* nav + buttons + menus */
+.site-nav a { transition: background-color 0.25s, color 0.25s, transform 0.2s; }
+.site-nav a:active { transform: scale(0.96); }
+.btn { transition: background-color 0.25s, border-color 0.25s, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.btn:active { transform: translateY(0) scale(0.97); }
+@keyframes cuota-menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.wallet-menu { animation: cuota-menu-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: top right; }
+.theme-toggle { transition: background-color 0.25s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.theme-toggle:active { transform: rotate(24deg) scale(0.94); }
+body, .site-header, .site-footer, .mobile-sidebar, .usecase-card,
+.feature-card, .form-card, .bill, .state-card, .step {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+}
+
+@media (max-width: 768px) {
+  .theme-toggle { width: 40px; height: 40px; }
+  .theme-toggle-sidebar { width: auto; height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main, .usecase-card, .sidebar-nav a, .theme-toggle-sidebar,
+  .mobile-sidebar, .sidebar-overlay, .wallet-menu {
+    animation: none !important;
+  }
+  .usecase-card, .feature-card, .step, .state-card, .btn,
+  .site-nav a, .sidebar-nav a, .theme-toggle, body,
+  .site-header, .site-footer, .mobile-sidebar {
+    transition: none !important;
+  }
+}
+.empty-art-ticket, .pool-subnav a[aria-current="page"] { box-shadow: none !important; }
+
+/* routed flowchart connectors */
+.flow2-rail { display: none !important; }
+.flow2-stage { gap: clamp(26px, 3.5vw, 44px); }
+.flow2-sources, .flow2-outcomes { gap: 26px; }
+.flow2-routes { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: visible; }
+.flow2-route {
+  fill: none; stroke: #b9c6e8; stroke-width: 2.5; stroke-linecap: round;
+  stroke-dasharray: 5 6; opacity: 0.75;
+  transition: stroke 0.4s, opacity 0.4s;
+}
+.flow2-route.is-active {
+  stroke: #294fdb; opacity: 1; stroke-width: 3;
+  animation: flow2-dash 0.9s linear infinite;
+}
+@keyframes flow2-dash { to { stroke-dashoffset: -22; } }
+.flow2-arrowhead { fill: #b9c6e8; }
+.flow2-arrowhead-active { fill: #294fdb; }
+.flow2-dot { fill: #94bb5b; stroke: #fff; stroke-width: 2; }
+[data-theme="dark"] .flow2-route { stroke: #3a4d84; }
+[data-theme="dark"] .flow2-route.is-active { stroke: #8fabff; }
+[data-theme="dark"] .flow2-arrowhead { fill: #3a4d84; }
+[data-theme="dark"] .flow2-arrowhead-active { fill: #8fabff; }
+[data-theme="dark"] .flow2-dot { fill: #c6ef6a; stroke: #0d1730; }
+@media (max-width: 900px) {
+  .flow2-stage { gap: 34px; }
+  .flow2-sources, .flow2-outcomes { gap: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow2-route.is-active { animation: none; stroke-dasharray: none; }
+  .flow2-dot { display: none; }
+}

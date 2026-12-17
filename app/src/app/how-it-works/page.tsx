@@ -12,6 +12,7 @@ import {
   faDoorOpen,
   faHandHoldingHand,
   faBridgeCircleCheck,
+  faReceipt,
 } from "@fortawesome/free-solid-svg-icons";
 
 export const metadata = {
@@ -60,6 +61,11 @@ const steps = [
     icon: faBridgeCircleCheck,
     title: "Pay from another chain (testnet beta)",
     body: "A bill created in Circle USDC can be paid from Base Sepolia or Solana devnet through Circle CCTP. You burn USDC there with hook data naming the bill, Circle attests, and Cuota's adapter mints and credits your line in one Stellar transaction. If the bill has closed by then, the money returns to your fallback address. No person or server holds it in between. Honest state: deployed and unit-proven, end-to-end testnet burn still pending, small test amounts only.",
+  },
+  {
+    icon: faReceipt,
+    title: "Every bill leaves a receipt",
+    body: "Your bills are read straight from the contract in My bills, and every finished bill leaves a shareable receipt: who paid, who was covered, what the beneficiary claimed or what came back. Nothing to take on trust, anyone with the link can check the record on Stellar.",
   },
   {
     icon: faLock,

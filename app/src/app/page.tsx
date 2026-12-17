@@ -11,6 +11,7 @@ import {
   faHeartPulse,
   faPlane,
   faChampagneGlasses,
+  faPeopleGroup,
   faCheck,
   faRotateLeft,
   faKey,
@@ -115,6 +116,11 @@ export default function Landing() {
                 icon: faChampagneGlasses,
                 name: "A reason to celebrate",
                 tag: "Events & weddings",
+              },
+              {
+                icon: faPeopleGroup,
+                name: "Everyone carries a little",
+                tag: "Community levies",
               },
             ].map((c, i) => (
               <Link href="/create" key={c.tag} className="usecase-card">

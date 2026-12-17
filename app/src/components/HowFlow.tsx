@@ -45,6 +45,9 @@ const STEP_NAMES = ["The bill", "The people", "The contract", "The outcome"];
 
 export function HowFlow() {
   const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [routes, setRoutes] = useState<{ id: string; d: string; active: boolean }[]>([]);
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const [step, setStep] = useState(0);
   const [refund, setRefund] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -60,7 +63,7 @@ export function HowFlow() {
     if (!el) return () => mq.removeEventListener("change", onChange);
     const io = new IntersectionObserver(
       ([entry]) => setInView(entry.isIntersecting),
-      { threshold: 0.35 },
+      { threshold: 0.15 },
     );
     io.observe(el);
     return () => {
@@ -74,6 +77,7 @@ export function HowFlow() {
   useEffect(() => {
     if (reduced) {
       setPlaying(false);
+      setStep(3);
       return;
     }
     if (inView) setPlaying(true);
@@ -92,6 +96,55 @@ export function HowFlow() {
     }, 2400);
     return () => clearInterval(t);
   }, [playing, inView, reduced]);
+
+
+  // Routed connectors: measure each card and draw elbow paths that
+  // enter card edges, following the flow order. Recomputed on resize.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      const rect = (id: string) => {
+        const n = el.querySelector<HTMLElement>(`[data-flow="${id}"]`);
+        if (!n) return null;
+        const r = n.getBoundingClientRect();
+        return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
+      };
+      const edges: [string, string, string, boolean][] = [
+        ["bill-people", "bill", "people", step >= 1],
+        ["people-match", "people", "match", step >= 1],
+        ["people-contract", "people", "contract", step >= 2],
+        ["match-contract", "match", "contract", step >= 2],
+        ["contract-paid", "contract", "paid", step === 3 && !refund],
+        ["contract-refund", "contract", "refund", step === 3 && refund],
+      ];
+      const out: { id: string; d: string; active: boolean }[] = [];
+      for (const [id, from, to, active] of edges) {
+        const a = rect(from), b = rect(to);
+        if (!a || !b) continue;
+        let d: string;
+        if (b.x >= a.x + a.w - 4) {
+          const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
+          const mx = (x1 + x2) / 2;
+          d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2 - 6} ${y2}`;
+        } else if (b.y >= a.y + a.h - 4) {
+          const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y;
+          const my = (y1 + y2) / 2;
+          d = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2 - 6}`;
+        } else { continue; }
+        out.push({ id, d, active });
+      }
+      setRoutes(out);
+      setStageSize({ w: box.width, h: box.height });
+    };
+    measure();
+    const t = setTimeout(measure, 350);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => { clearTimeout(t); ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [step, refund]);
 
   const pick = useCallback((i: number, outcome?: boolean) => {
     setPlaying(false);
@@ -119,17 +172,44 @@ export function HowFlow() {
         </button>
       </div>
 
-      <div className="flow2-stage">
-        <span className="flow2-rail" aria-hidden="true">
-          <span className="flow2-rail-fill" style={{ ["--flow-p" as string]: step / 3 }} />
-          {step >= 1 && <span className="flow2-coin flow2-coin-a" />}
-          {step >= 1 && <span className="flow2-coin flow2-coin-b" />}
-          {step === 3 && <span className="flow2-coin flow2-coin-c" />}
-        </span>
+      <div className="flow2-stage" ref={stage}>
+        <svg
+          className="flow2-routes"
+          aria-hidden="true"
+          width={stageSize.w}
+          height={stageSize.h}
+          viewBox={`0 0 ${Math.max(stageSize.w, 1)} ${Math.max(stageSize.h, 1)}`}
+        >
+          <defs>
+            <marker id="flow2-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" className="flow2-arrowhead" />
+            </marker>
+            <marker id="flow2-arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" className="flow2-arrowhead-active" />
+            </marker>
+          </defs>
+          {routes.map((r) => (
+            <g key={r.id}>
+              <path
+                id={`route-${r.id}`}
+                d={r.d}
+                className={`flow2-route ${r.active ? "is-active" : ""}`}
+                markerEnd={`url(#flow2-arrow${r.active ? "-active" : ""})`}
+              />
+              {r.active && !reduced && (
+                <circle r="5" className="flow2-dot">
+                  <animateMotion dur="1.6s" repeatCount="indefinite">
+                    <mpath href={`#route-${r.id}`} />
+                  </animateMotion>
+                </circle>
+              )}
+            </g>
+          ))}
+        </svg>
 
         <button
           type="button"
-          className={`flow2-node flow2-bill ${step === 0 ? "is-active" : ""}`}
+          data-flow="bill" className={`flow2-node flow2-bill ${step === 0 ? "is-active" : ""}`}
           onClick={() => pick(0)}
           aria-current={step === 0 ? "step" : undefined}
         >
@@ -143,6 +223,7 @@ export function HowFlow() {
         <div className="flow2-sources">
           <button
             type="button"
+            data-flow="people"
             className={`flow2-node ${step === 1 ? "is-active" : ""}`}
             onClick={() => pick(1)}
             aria-current={step === 1 ? "step" : undefined}
@@ -156,7 +237,7 @@ export function HowFlow() {
           </button>
           <button
             type="button"
-            className={`flow2-node flow2-match ${step === 1 || matchUnlocked ? "is-active" : ""}`}
+            data-flow="match" className={`flow2-node flow2-match ${step === 1 || matchUnlocked ? "is-active" : ""}`}
             onClick={() => pick(1)}
           >
             <span className="flow2-icon"><FontAwesomeIcon icon={faHandHoldingHeart} /></span>
@@ -170,7 +251,7 @@ export function HowFlow() {
 
         <button
           type="button"
-          className={`flow2-node flow2-contract ${step === 2 ? "is-active" : ""}`}
+          data-flow="contract" className={`flow2-node flow2-contract ${step === 2 ? "is-active" : ""}`}
           onClick={() => pick(2)}
           aria-current={step === 2 ? "step" : undefined}
         >
@@ -189,7 +270,7 @@ export function HowFlow() {
         <div className="flow2-outcomes">
           <button
             type="button"
-            className={`flow2-node flow2-paid ${step === 3 && !refund ? "is-active" : ""}`}
+            data-flow="paid" className={`flow2-node flow2-paid ${step === 3 && !refund ? "is-active" : ""}`}
             onClick={() => pick(3, false)}
             aria-pressed={step === 3 && !refund}
           >
@@ -205,7 +286,7 @@ export function HowFlow() {
           </button>
           <button
             type="button"
-            className={`flow2-node flow2-refund ${step === 3 && refund ? "is-active" : ""}`}
+            data-flow="refund" className={`flow2-node flow2-refund ${step === 3 && refund ? "is-active" : ""}`}
             onClick={() => pick(3, true)}
             aria-pressed={step === 3 && refund}
           >
