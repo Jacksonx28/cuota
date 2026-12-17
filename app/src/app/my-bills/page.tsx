@@ -112,8 +112,8 @@ export default function MyBills() {
             <h1 id="my-bills-title">My bills</h1>
             <p className="lede">
               Every bill your connected wallet organises, contributes to,
-              matches, or is named to receive, read straight from contract
-              events.
+              matches, or is named to receive, read straight from the
+              contract.
             </p>
           </div>
           <Link href="/create" className="btn btn-primary">

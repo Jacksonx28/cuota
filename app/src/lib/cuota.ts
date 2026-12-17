@@ -92,6 +92,9 @@ export interface Pool {
   status: PoolStatus;
   claimed: boolean;
   cancelled?: boolean;
+  /** Contributor addresses stored on the pool itself. Unlike contract
+   *  events, this survives the RPC retention window (about 7 days). */
+  contributorAddresses?: string[];
   contributions: Contribution[];
   events: PoolEvent[];
   matching?: {
@@ -244,6 +247,34 @@ async function firstEventsPage(
   }
 }
 
+/** Simulate a read-only contract view. Returns null when the contract
+ *  itself rejects the call (for example, no pool with that id); throws
+ *  only when the RPC never answers after retries. */
+async function callView(
+  fn: string,
+  args: Parameters<InstanceType<Sdk["Contract"]>["call"]>[1][] = [],
+): Promise<unknown> {
+  const S = await sdk();
+  const server = new S.rpc.Server(RPC_URL);
+  const contract = new S.Contract(CONTRACT_ID);
+  const source = new S.Account(
+    "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+    "0",
+  );
+  const tx = new S.TransactionBuilder(source, {
+    fee: "100",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(contract.call(fn, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await rpcRead(`${fn} simulation`, () =>
+    server.simulateTransaction(tx),
+  );
+  if (S.rpc.Api.isSimulationError(sim) || !sim.result) return null;
+  return S.scValToNative(sim.result.retval);
+}
+
 export async function fetchPool(id: string): Promise<PoolResult> {
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId < 0) {
@@ -301,6 +332,36 @@ export async function fetchPool(id: string): Promise<PoolResult> {
         coveredFor: e.coveredFor,
         coveredName: e.coveredName,
       }));
+    // Events age out of the RPC retention window (about 7 days), so an
+    // older bill would lose its contributor lines even though the money
+    // and the contributor list are still on the contract. Past that age,
+    // read the lines from contract storage instead: current amounts per
+    // contributor, without tx hashes or cover attribution.
+    const eventsAgedOut =
+      pool.createdAt !== undefined &&
+      Date.now() / 1000 - pool.createdAt > RPC_RETENTION_LEDGERS * 5.5;
+    if (eventsAgedOut && (pool.contributorAddresses?.length ?? 0) > 0) {
+      try {
+        const S = await sdk();
+        const rows = await Promise.all(
+          pool.contributorAddresses!.map(async (address) => {
+            const rawAmount = await callView("get_contribution", [
+              S.nativeToScVal(numericId, { type: "u64" }),
+              S.nativeToScVal(address, { type: "address" }),
+            ]);
+            const amount =
+              typeof rawAmount === "bigint"
+                ? Number(rawAmount) / 10_000_000
+                : Number(rawAmount ?? 0) / 10_000_000;
+            return { label: shortAddress(address), address, amount };
+          }),
+        );
+        const live = rows.filter((r) => r.amount > 0);
+        if (live.length > 0) pool.contributions = live;
+      } catch (err) {
+        console.warn("[cuota] contributor fallback read failed:", err);
+      }
+    }
     const claim = events.find((e) => e.kind === "claim");
     if (claim) pool.settlementTx = claim.txHash;
     if (
@@ -431,6 +492,9 @@ function mapPool(id: string, raw: Record<string, unknown>): Pool {
     claimed,
     cancelled,
     createdAt: Number(raw.created_at ?? 0) || undefined,
+    contributorAddresses: Array.isArray(raw.contributors)
+      ? raw.contributors.filter((a): a is string => typeof a === "string")
+      : [],
     contributions: [],
     events: [],
     matching:
@@ -607,62 +671,54 @@ export function loadClaimCode(poolId: string): string | null {
 
 export interface MyBill { pool: Pool; roles: string[]; }
 
-/** Bills a wallet touches, from contract events: organiser or
- *  beneficiary on create, contributor, matcher, claim beneficiary.
- *  Scans the RPC retention window; newest first, capped. */
+/** Bills a wallet touches, read from contract storage: pool_count plus
+ *  get_pool per id, roles from the pool's own organiser, beneficiary,
+ *  matcher and contributor list.
+ *
+ *  This deliberately does not scan contract events. Soroban RPC retains
+ *  only about 7 days of events, so an event scan makes older bills
+ *  silently vanish from this page (and the old 200,000-ledger scan is
+ *  what made My bills fail to connect at all). Storage reads have no
+ *  such cliff and need one simulation per pool instead of paging
+ *  through the whole retention window. Newest first; the scan covers
+ *  the newest MAX_MY_BILLS_SCAN pools, far beyond demo scale. */
+const MAX_MY_BILLS_SCAN = 200;
+
 export async function fetchMyBills(address: string): Promise<MyBill[]> {
-  const S = await sdk();
-  const server = new S.rpc.Server(RPC_URL);
-  const latest = await rpcRead("getLatestLedger", () => server.getLatestLedger());
-  // Scan the widest window the RPC still retains. Asking for more than
-  // retention (the old 200,000) errors outright and reads as an outage.
-  const startLedger = clampStartLedger(latest.sequence, RPC_RETENTION_LEDGERS);
-  const roles = new Map<number, Set<string>>();
-  const add = (id: number, role: string) => {
-    if (!roles.has(id)) roles.set(id, new Set());
-    roles.get(id)!.add(role);
-  };
-  let cursor: string | undefined;
-  for (let page = 0; page < 80; page++) {
-    const filters = [
-      { type: "contract" as const, contractIds: [CONTRACT_ID], topics: [["*", "*"]] },
-    ];
-    const pageCursor = cursor;
-    const res = pageCursor
-      ? await rpcRead("getEvents page", () =>
-          server.getEvents({ cursor: pageCursor, filters, limit: 200 }),
-        )
-      : await firstEventsPage(server, startLedger, filters);
-    for (const ev of res.events) {
-      const kind = String(S.scValToNative(ev.topic[0]));
-      const poolId = Number(S.scValToNative(ev.topic[1]));
-      const value = S.scValToNative(ev.value) as unknown[];
-      const first = Array.isArray(value) ? value[0] : undefined;
-      const second = Array.isArray(value) ? value[1] : undefined;
-      if (kind === "create") {
-        if (first === address) add(poolId, "Organiser");
-        if (second === address) add(poolId, "Beneficiary");
-      } else if (kind === "cover") {
-        if (first === address) add(poolId, "Contributor");
-        if (second === address) add(poolId, "Covered");
-      } else if (first === address) {
-        if (kind === "contribute" || kind === "cctp_contribute") add(poolId, "Contributor");
-        else if (kind === "match_funded" || kind === "match_unlock" || kind === "match_refund") add(poolId, "Matcher");
-        else if (kind === "claim") add(poolId, "Beneficiary");
-        else if (kind === "refund") add(poolId, "Contributor");
-        else if (kind === "rotate_code" || kind === "cancel") add(poolId, "Organiser");
-      }
-    }
-    // Empty pages are normal: each page scans ~10k ledgers of the
-    // retention window. Page until the cursor stops moving.
-    if (!res.cursor || res.cursor === cursor) break;
-    cursor = res.cursor;
-  }
-  const ids = [...roles.keys()].sort((a, b) => b - a).slice(0, 30);
-  const pools = await Promise.all(ids.map((id) => fetchPool(String(id))));
+  const rawCount = await callView("pool_count");
+  const count =
+    typeof rawCount === "bigint" ? Number(rawCount) : Number(rawCount ?? 0);
+  if (!Number.isFinite(count) || count <= 0) return [];
+  const newest = count - 1;
+  const oldest = Math.max(0, count - MAX_MY_BILLS_SCAN);
+  const ids: number[] = [];
+  for (let id = newest; id >= oldest; id--) ids.push(id);
+
   const out: MyBill[] = [];
-  pools.forEach((r, i) => {
-    if (r.ok) out.push({ pool: r.pool, roles: [...roles.get(ids[i])!] });
-  });
-  return out;
+  const BATCH = 20;
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const batch = ids.slice(i, i + BATCH);
+    const pools = await Promise.all(
+      batch.map(async (id) => {
+        const S = await sdk();
+        const raw = await callView("get_pool", [
+          S.nativeToScVal(id, { type: "u64" }),
+        ]);
+        return raw && typeof raw === "object"
+          ? mapPool(String(id), raw as Record<string, unknown>)
+          : null;
+      }),
+    );
+    for (const pool of pools) {
+      if (!pool) continue;
+      const roles: string[] = [];
+      if (pool.organizer === address) roles.push("Organiser");
+      if (pool.beneficiary === address) roles.push("Beneficiary");
+      if (pool.matching?.matcher === address) roles.push("Matcher");
+      if (pool.contributorAddresses?.includes(address))
+        roles.push("Contributor");
+      if (roles.length > 0) out.push({ pool, roles });
+    }
+  }
+  return out.slice(0, 30);
 }
