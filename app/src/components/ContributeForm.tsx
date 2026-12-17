@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faHandHoldingHeart, faKey, faReceipt, faHandHoldingHand, faCopy, faCheck } from "@fortawesome/free-solid-svg-icons";
+import {
+  faHandHoldingHeart,
+  faHandHoldingHand,
+  faKey,
+  faReceipt,
+  faCopy,
+  faCheck,
+} from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
+import { ReceiptStudio } from "./ReceiptStudio";
+import type { ReceiptData } from "@/lib/receipt";
 import { Pool, coverShareText, fmtUsdc, isValidAmount, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { contribute, contributeFor } from "@/lib/tx";
@@ -30,15 +39,23 @@ export function ContributeForm({
   const [amount, setAmount] = useState(cover?.amount ?? "");
   const [fieldErr, setFieldErr] = useState<string | null>(null);
   const [txState, setTxState] = useState<TxState>({ phase: "idle" });
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const receiptRef = useRef<HTMLDivElement>(null);
+  const sending = useRef(false);
+  useEffect(() => { if (receipt) receiptRef.current?.focus(); }, [receipt]);
   const closed = pool.status !== "open" && pool.status !== "funded";
   const left = Math.max(0, pool.targetUsdc - pool.raisedUsdc);
   const busy = txState.phase === "pending";
 
   async function onSubmit(ev: React.FormEvent) {
     ev.preventDefault();
+    if (sending.current) return;
     const n = Number(amount);
     if (!isValidAmount(amount)) {
-      setFieldErr("Enter an amount above zero, in USDC, up to 7 decimal places.");
+      setFieldErr(
+        "Enter an amount above zero, in USDC, up to 7 decimal places.",
+      );
       return;
     }
     if (!signer) {
@@ -46,18 +63,25 @@ export function ContributeForm({
       return;
     }
     setFieldErr(null);
-    setTxState({ phase: "pending", label: "Sending to the escrow…" });
-    const result = cover
-      ? await contributeFor(signer, pool.id, cover.forAddress, cover.name, amount)
-      : await contribute(signer, pool.id, amount);
+    setTxState({
+      phase: "pending",
+      label: "Sending to the escrow…",
+    });
+    sending.current = true;
+    let result;
+    try { result = cover ? await contributeFor(signer, pool.id, cover.forAddress, cover.name, amount) : await contribute(signer, pool.id, amount); }
+    catch { result = { ok: false, error: "Contribution could not be confirmed. Check your wallet before retrying." }; }
+    finally { sending.current = false; }
     setTxState({
       phase: "done",
-      label: cover
-        ? `${fmtUsdc(n)} USDC is on the bill as ${cover.name}'s share, covered by you.`
-        : `Your ${fmtUsdc(n)} USDC is on the bill.`,
+      label: cover ? `${fmtUsdc(n)} USDC is on the bill as ${cover.name}'s share, covered by you.` : `Your ${fmtUsdc(n)} USDC is on the bill.`,
       result,
     });
-    if (result.ok) router.refresh();
+    if (result.ok) {
+      setReceipt({title: pool.title, subtitle: "Your contribution", status: "Contribution confirmed", demo: false, date: new Date().toLocaleString("en-GB", { timeZone: "UTC" }) + " UTC", rows: [{name: displayName.trim() || shortAddress(signer.address), amount: n, txHash: result.txHash}]});
+      setAmount("");
+      router.refresh();
+    }
   }
 
   return (
@@ -75,11 +99,42 @@ export function ContributeForm({
         </p>
       )}
       {pool.isDemo ? (
-        <p className="muted" style={{ marginTop: 0 }}>
-          This is the demo bill with sample data. The form shows the real
-          flow, but no money moves here. Start a bill to try it live on
-          testnet.
-        </p>
+        <div>
+          <p className="muted" style={{ marginTop: 0 }}>
+            This is the demo bill with sample data. The form shows the real
+            flow, but no money moves here. Start a bill to try it live on
+            testnet.
+          </p>
+          <div className="demo-pay-preview">
+            <span className="eyebrow">TRY CHOOSING A SHARE</span>
+            <div
+              className="quick-amounts"
+              role="group"
+              aria-label="Demo contribution amounts"
+            >
+              {[10, 25, 50, 100].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  aria-pressed={amount === String(q)}
+                  onClick={() => setAmount(String(q))}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            <div className="demo-amount">
+              {amount || "25"} <small>test USDC</small>
+            </div>
+            <p>
+              Preview only. Start a testnet bill to contribute with a wallet.
+            </p>
+            <button type="button" className="btn btn-quiet" onClick={() => setReceipt({title: pool.title, subtitle: "Your contribution", status: "Sample contribution", demo: true, rows: [{name: "Ada", amount: Number(amount || 25)}]})}>Preview a sample receipt</button>
+            <Link href="/create" className="btn btn-primary">
+              Start a testnet bill
+            </Link>
+          </div>
+        </div>
       ) : closed ? (
         <p>
           This bill is {pool.status}. Contributions are closed.{" "}
@@ -89,7 +144,12 @@ export function ContributeForm({
         <>
           <WalletPicker />
           <form onSubmit={onSubmit} noValidate>
-            <div className="quick-amounts" role="group" aria-label="Quick amounts">
+            <div className="field"><label htmlFor="contributor-display-name">Receipt name (optional)</label><input id="contributor-display-name" value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={70} placeholder="Your name or a nickname" disabled={busy}/><p className="hint">For your receipt only. You can hide it before sharing.</p></div>
+            <div
+              className="quick-amounts"
+              role="group"
+              aria-label="Quick amounts"
+            >
               {[10, 25, 50, 100].map((q) => (
                 <button
                   key={q}
@@ -149,6 +209,7 @@ export function ContributeForm({
           <TxStatus state={txState} />
         </>
       )}
+      {receipt && <div ref={receiptRef} tabIndex={-1} className="contribution-receipt"><h3>{receipt.demo ? "Your sample receipt" : "Your contribution is confirmed"}</h3><ReceiptStudio key={`${receipt.date}-${receipt.rows[0].amount}`} data={receipt} compact /></div>}
       {!pool.isDemo && !closed && !cover && <AskToCover pool={pool} />}
       <p style={{ marginTop: 20, display: "flex", gap: 18, flexWrap: "wrap" }}>
         <Link href={`/pool/${pool.id}/claim`}>
@@ -161,7 +222,6 @@ export function ContributeForm({
     </div>
   );
 }
-
 
 /** Ask someone to cover my share: builds a link carrying my address,
  *  display name, and share amount. Whoever pays through it is credited

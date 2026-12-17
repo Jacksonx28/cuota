@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -67,7 +68,14 @@ export function WalletButton() {
           {busy ? "Connecting…" : "Connect Freighter"}
         </button>
         {note && (
-          <span role="status" style={{ fontSize: 13.5, color: "var(--text-muted)", maxWidth: 300 }}>
+          <span
+            role="status"
+            style={{
+              fontSize: 13.5,
+              color: "var(--text-muted)",
+              maxWidth: 300,
+            }}
+          >
             {note}
           </span>
         )}
@@ -97,14 +105,23 @@ export function WalletButton() {
       >
         <FontAwesomeIcon icon={faWallet} aria-hidden="true" />
         {`${signer.mode === "demo" ? "Demo " : ""}${shortAddress(signer.address)}`}
-        <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" className="wallet-menu-chevron" />
+        <FontAwesomeIcon
+          icon={faChevronDown}
+          aria-hidden="true"
+          className="wallet-menu-chevron"
+        />
       </button>
       {open && (
         <span className="wallet-menu" role="menu" aria-label="Wallet">
           <span className="wallet-menu-address mono" title={signer.address}>
             {signer.address}
           </span>
-          <button type="button" role="menuitem" className="wallet-menu-item" onClick={copyAddress}>
+          <button
+            type="button"
+            role="menuitem"
+            className="wallet-menu-item"
+            onClick={copyAddress}
+          >
             <FontAwesomeIcon icon={faCopy} aria-hidden="true" />
             {copied ? "Copied" : "Copy address"}
           </button>
@@ -156,8 +173,25 @@ export function Header() {
     closeRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const background = Array.from(document.querySelectorAll<HTMLElement>(".site-header, main, .site-footer"));
+    const previousInert = background.map((element) => element.inert);
+    background.forEach((element) => { element.inert = true; });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeSidebar();
+      if (event.key === "Tab") {
+        const items = document.querySelectorAll<HTMLElement>(
+          "#mobile-sidebar a, #mobile-sidebar button",
+        );
+        const first = items[0],
+          last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
     };
     const onResize = () => {
       if (window.innerWidth > 768) setSidebarOpen(false);
@@ -166,6 +200,8 @@ export function Header() {
     window.addEventListener("resize", onResize);
     return () => {
       document.body.style.overflow = previousOverflow;
+      background.forEach((element, index) => { element.inert = previousInert[index]; });
+      toggleRef.current?.focus();
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", onResize);
     };
@@ -181,7 +217,11 @@ export function Header() {
         </Link>
         <nav className="site-nav" aria-label="Main">
           {NAV_LINKS.map((link) => (
-            <Link key={link.href} href={link.href} aria-current={current(link.href)}>
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={current(link.href)}
+            >
               {link.label}
             </Link>
           ))}
@@ -202,7 +242,7 @@ export function Header() {
           <FontAwesomeIcon icon={faBars} aria-hidden="true" />
         </button>
       </div>
-      {sidebarOpen && (
+      {sidebarOpen && createPortal(
         <>
           <div
             className="sidebar-overlay"
@@ -237,7 +277,9 @@ export function Header() {
                   key={link.href}
                   href={link.href}
                   aria-current={current(link.href)}
-                  className={pathname === link.href ? "sidebar-link-active" : undefined}
+                  className={
+                    pathname === link.href ? "sidebar-link-active" : undefined
+                  }
                   onClick={() => setSidebarOpen(false)}
                 >
                   <FontAwesomeIcon icon={link.icon} aria-hidden="true" />
@@ -245,8 +287,14 @@ export function Header() {
                 </Link>
               ))}
             </nav>
+            <div className="sidebar-bottom">
+              <span className="eyebrow">YOUR PEOPLE. ONE PURPOSE.</span>
+              <p>One bill. Every share accounted for.</p>
+              <Link href="/pool/demo" className="btn btn-primary" onClick={() => setSidebarOpen(false)}>Explore a demo bill</Link>
+              <small>Stellar testnet · No real money</small>
+            </div>
           </div>
-        </>
+        </>, document.body
       )}
     </header>
   );
@@ -255,14 +303,39 @@ export function Header() {
 export function Footer() {
   return (
     <footer className="site-footer">
-      <div className="wrap">
-        <p style={{ margin: 0, maxWidth: "52ch" }}>
-          Cuota runs on Stellar testnet. Testnet USDC has no cash value, and
-          nothing here moves real money yet.
+      <div className="wrap footer-main">
+        <div className="footer-brand">
+          <Link href="/" className="wordmark">
+            <CuotaMark size={28} />
+            Cuota
+          </Link>
+          <p>
+            Everyone pays their share.
+            <br />
+            Nobody holds the money.
+          </p>
+        </div>
+        <div className="footer-links">
+          <div>
+            <span>MAKE IT HAPPEN</span>
+            <Link href="/create">Start a bill</Link>
+            <Link href="/my-bills">My bills</Link>
+            <Link href="/pool/demo">Explore the demo</Link>
+          </div>
+          <div>
+            <span>GET TO KNOW CUOTA</span>
+            <Link href="/how-it-works">How it works</Link>
+            <Link href="/how-it-works#faq-title">Common questions</Link>
+            <Link href="/pool/demo/receipt">A sample receipt</Link>
+          </div>
+        </div>
+      </div>
+      <div className="wrap footer-bottom">
+        <p>
+          Built on Stellar testnet. Test tokens have no cash value. Cuota
+          settles in USDC on Stellar, not directly into a bank account.
         </p>
-        <p style={{ margin: 0 }}>
-          Everyone pays their share. Nobody holds the money.
-        </p>
+        <span>One purpose. Every share accounted for.</span>
       </div>
     </footer>
   );

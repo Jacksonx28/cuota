@@ -495,7 +495,7 @@ export const DEMO_POOL: Pool = {
   events: [],
   matching: {
     amountUsdc: 150,
-    thresholdUsdc: 400,
+    thresholdUsdc: 250,
     unlocked: true,
     refunded: false,
     matcher: "GDEMOMATCHER7X4K2M9QWERTYUIOPASDFGHJKLZXCVBNM123456789",
@@ -514,6 +514,7 @@ export const DEMO_POOL: Pool = {
 
 export const DEMO_PAID_POOL: Pool = {
   ...DEMO_POOL,
+  contributions: [...DEMO_POOL.contributions, { label: "Adaeze", address: "GADA", amount: 185, at: "Thu 10:15" }],
   contributedUsdc: 450,
   raisedUsdc: 600,
   status: "paid",

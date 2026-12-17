@@ -13,18 +13,40 @@ import {
   EXPLORER_ACCOUNT,
 } from "@/lib/cuota";
 
-export function Stamp({ kind }: { kind: "paid" | "refunded" | "match" | "cancelled" }) {
+export function Stamp({
+  kind,
+}: {
+  kind: "paid" | "refunded" | "match" | "cancelled";
+}) {
   const label =
-    kind === "paid" ? "Paid" : kind === "refunded" ? "Refunded" : kind === "cancelled" ? "Cancelled" : "Match unlocked";
+    kind === "paid"
+      ? "Paid"
+      : kind === "refunded"
+        ? "Refunded"
+        : kind === "cancelled"
+          ? "Cancelled"
+          : "Match unlocked";
   return (
-    <span className={`stamp stamp-${kind}`} aria-label={`Status stamp: ${label}`}>
+    <span
+      className={`stamp stamp-${kind}`}
+      aria-label={`Status stamp: ${label}`}
+    >
       {label}
     </span>
   );
 }
 
-export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boolean }) {
-  const pct = Math.min(100, Math.round((pool.raisedUsdc / pool.targetUsdc) * 100));
+export function Bill({
+  pool,
+  showStamp = true,
+}: {
+  pool: Pool;
+  showStamp?: boolean;
+}) {
+  const pct = Math.min(
+    100,
+    Math.round((pool.raisedUsdc / pool.targetUsdc) * 100),
+  );
   const left = Math.max(0, pool.targetUsdc - pool.raisedUsdc);
   const deadline = new Date(pool.deadline * 1000).toLocaleString("en-GB", {
     weekday: "short",
@@ -60,7 +82,9 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
               </>
             )}
             <br />
-            Closes {deadline}
+            {pool.id === "preview" && !pool.deadline
+              ? "Choose a deadline"
+              : `Closes ${deadline}`}
           </p>
         </div>
         {pool.isDemo && (
@@ -86,7 +110,10 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
         aria-valuemax={100}
         aria-label={`${pct}% of the target collected`}
       >
-        <div className="progress-bar" style={{ transform: `scaleX(${pct / 100})` }} />
+        <div
+          className="progress-bar"
+          style={{ transform: `scaleX(${pct / 100})` }}
+        />
       </div>
       <p className="progress-note">
         {pool.status === "paid" ? (
@@ -102,8 +129,8 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
         ) : (
           <>
             <strong>{pct}% there.</strong> {fmtUsdc(left)} USDC to go. If the
-            target is missed by the deadline, everyone is refunded
-            automatically.
+            target is missed by the deadline, refunds can be triggered back to
+            each contributor.
           </>
         )}
       </p>
@@ -130,7 +157,11 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
                 aria-label={`${fmtUsdc(c.amount)} USDC from ${c.label}, view transaction on Stellar Expert`}
               >
                 {fmtUsdc(c.amount)}{" "}
-                <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" size="xs" />
+                <FontAwesomeIcon
+                  icon={faArrowUpRightFromSquare}
+                  aria-hidden="true"
+                  size="xs"
+                />
               </a>
             ) : (
               <span className="amt">{fmtUsdc(c.amount)}</span>
@@ -152,7 +183,9 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
         )}
         {pool.contributions.length === 0 && (
           <li>
-            <span className="who muted">No contributions yet. The first line is yours to write.</span>
+            <span className="who muted">
+              No contributions yet. The first line is yours to write.
+            </span>
           </li>
         )}
       </ul>
@@ -164,14 +197,18 @@ export function Bill({ pool, showStamp = true }: { pool: Pool; showStamp?: boole
 
       <p className="bill-foot">
         Beneficiary{" "}
-        <a
-          className="mono"
-          href={`${EXPLORER_ACCOUNT}/${pool.beneficiary}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {shortAddress(pool.beneficiary)}
-        </a>{" "}
+        {pool.id === "preview" || pool.isDemo ? (
+          <span className="mono">{shortAddress(pool.beneficiary)}</span>
+        ) : (
+          <a
+            className="mono"
+            href={`${EXPLORER_ACCOUNT}/${pool.beneficiary}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {shortAddress(pool.beneficiary)}
+          </a>
+        )}{" "}
         is fixed in the contract and cannot be changed by the organiser.
         {pool.settlementTx && (
           <>

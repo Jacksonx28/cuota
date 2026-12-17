@@ -10,6 +10,8 @@ import "@fontsource-variable/schibsted-grotesk";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
+import "./redesign.css";
+import "./refinements.css";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
@@ -49,17 +51,20 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport = { themeColor: "#faf4e8" };
+export const viewport = { themeColor: "#294fdb" };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body>
         <WalletProvider>
+          <a className="skip-link" href="#main-content">
+            Skip to content
+          </a>
           <Header />
-          <main>{children}</main>
+          <main id="main-content">{children}</main>
           <Footer />
         </WalletProvider>
       </body>

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { HowFlow } from "@/components/HowFlow";
+import { Reveal } from "@/components/Reveal";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faPenToSquare,
@@ -15,7 +17,7 @@ import {
 export const metadata = {
   title: "How it works | Cuota",
   description:
-    "Group collections for one named bill on Stellar. Immutable beneficiary, conditional matching, zero-XLM claim, automatic refunds if the target is missed.",
+    "Group collections for one named bill on Stellar. Immutable beneficiary, conditional matching, zero-XLM claim, refunds to original contributors if the target is missed.",
 };
 
 const steps = [
@@ -41,8 +43,8 @@ const steps = [
   },
   {
     icon: faRotateLeft,
-    title: "Missed target, automatic refunds",
-    body: "If the deadline passes below target, the contract refuses the payout and every contributor is refunded to the exact wallet they paid from. The organiser never holds the pot, so there is nobody to chase.",
+    title: "Missed target, money back",
+    body: "If the deadline passes below target, the contract refuses the payout. Anyone can trigger refunds, which go back to the exact wallets that contributed. The organiser never holds the pot, so there is nobody to chase.",
   },
   {
     icon: faDoorOpen,
@@ -96,40 +98,85 @@ const faqs = [
 export default function HowItWorks() {
   return (
     <div className="wrap">
-      <section className="section" aria-labelledby="how-title">
-        <h1 id="how-title">How it works</h1>
-        <p className="lede">
-          Everyone pays their share. Nobody holds the money. One named
-          bill, one contract, two possible endings: the beneficiary is
-          paid in full, or everyone is refunded.
-        </p>
-        <div className="steps">
-          {steps.map((s) => (
-            <div className="step" key={s.title}>
-              <FontAwesomeIcon icon={s.icon} className="step-icon" aria-hidden="true" />
-              <h3>{s.title}</h3>
-              <p>{s.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="section" aria-labelledby="faq-title">
-        <h2 id="faq-title">Questions people ask</h2>
-        {faqs.map((f) => (
-          <div key={f.q} style={{ marginBottom: 22, maxWidth: "68ch" }}>
-            <h3 style={{ marginBottom: 6 }}>{f.q}</h3>
-            <p style={{ margin: 0 }}>{f.a}</p>
-          </div>
-        ))}
-        <p style={{ marginTop: 28 }}>
+      <section className="how-intro">
+        <div>
+          <span className="eyebrow">THE MONEY FOLLOWS THE RULES</span>
+          <h1>
+            One shared goal.
+            <br />
+            <em>Nothing left to trust.</em>
+          </h1>
+          <p>
+            One named bill, one contract, two possible endings. Here’s what
+            happens to every share, from the first contribution to the final
+            receipt.
+          </p>
           <Link href="/create" className="btn btn-primary">
             Start a bill
-          </Link>{" "}
-          <Link href="/pool/demo" className="btn btn-quiet">
-            See a demo bill
           </Link>
-        </p>
+        </div>
+
       </section>
+      <HowFlow />
+      <Reveal className="section">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">FROM FIRST SHARE TO FINAL RECEIPT</span>
+            <h2>Every step, accounted for.</h2>
+          </div>
+        </div>
+        <div className="steps how-chapters">
+          {steps.map((s, i) => (
+            <article className="step" key={s.title}>
+              <span className="chapter-number">0{i + 1}</span>
+              <FontAwesomeIcon
+                icon={s.icon}
+                className="step-icon"
+                aria-hidden="true"
+              />
+              <h3>{s.title}</h3>
+              <p>{s.body}</p>
+            </article>
+          ))}
+        </div>
+      </Reveal>
+      <Reveal className="section faq-layout">
+        <div>
+          <span className="eyebrow">GOOD QUESTIONS. STRAIGHT ANSWERS.</span>
+          <h2 id="faq-title">
+            A little more
+            <br />
+            peace of mind.
+          </h2>
+          <p className="lede">The details matter when it’s everyone’s money.</p>
+        </div>
+        <div className="faq-list">
+          {faqs.map((f) => (
+            <details key={f.q}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </Reveal>
+      <Reveal className="closing-cta">
+        <span className="eyebrow">YOUR PEOPLE. YOUR PURPOSE.</span>
+        <h2>
+          Ready when
+          <br />
+          <em>you are.</em>
+        </h2>
+        <Link href="/create" className="btn btn-lime">
+          Start a bill
+        </Link>
+        <p>
+          Or{" "}
+          <Link href="/pool/demo" style={{ color: "inherit" }}>
+            explore the demo bill
+          </Link>{" "}
+          first.
+        </p>
+      </Reveal>
     </div>
   );
 }

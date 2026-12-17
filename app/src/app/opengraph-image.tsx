@@ -12,22 +12,22 @@ export default function OgImage() {
           width: "100%",
           height: "100%",
           display: "flex",
-          background: "#faf4e8",
-          color: "#2b1830",
+          background: "#f7f8fa",
+          color: "#294fdb",
           padding: 64,
-          fontFamily: "Georgia, serif",
+          fontFamily: "sans-serif",
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", width: 560 }}>
           <div style={{ fontSize: 44, fontWeight: 700 }}>Cuota</div>
           <div style={{ fontSize: 58, lineHeight: 1.1, marginTop: 36 }}>
-            Everyone pays their share. Nobody holds the money.
+            All together. All accounted for.
           </div>
           <div
             style={{
               fontSize: 26,
               marginTop: 28,
-              color: "#5c4356",
+              color: "#65708a",
               fontFamily: "sans-serif",
             }}
           >
@@ -39,29 +39,35 @@ export default function OgImage() {
           style={{
             marginLeft: 56,
             flex: 1,
-            background: "#fffdf7",
-            border: "2px solid #c9b48c",
-            borderRadius: 10,
+            background: "#ffffff",
+            border: "2px solid #dce3f3",
+            borderRadius: 24,
             padding: 36,
             display: "flex",
             flexDirection: "column",
           }}
         >
           <div style={{ fontSize: 30 }}>Mama&apos;s hospital bill</div>
-          <div style={{ fontSize: 76, fontWeight: 700, marginTop: 18 }}>415</div>
-          <div style={{ fontSize: 24, color: "#5c4356", fontFamily: "sans-serif" }}>
+          <div style={{ fontSize: 76, fontWeight: 700, marginTop: 18 }}>
+            415
+          </div>
+          <div
+            style={{ fontSize: 24, color: "#65708a", fontFamily: "sans-serif" }}
+          >
             of 600 USDC collected
           </div>
           <div
             style={{
               height: 18,
-              border: "2px solid #2b1830",
+              border: "2px solid #294fdb",
               borderRadius: 999,
               marginTop: 24,
               display: "flex",
             }}
           >
-            <div style={{ width: "69%", background: "#e9a13b", borderRadius: 999 }} />
+            <div
+              style={{ width: "69%", background: "#294fdb", borderRadius: 999 }}
+            />
           </div>
           <div
             style={{

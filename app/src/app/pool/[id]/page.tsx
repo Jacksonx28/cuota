@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPlugCircleXmark, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
+import {
+  faPlugCircleXmark,
+  faMagnifyingGlass,
+} from "@fortawesome/free-solid-svg-icons";
+import { BillNavigation } from "@/components/BillNavigation";
 import { Bill } from "@/components/Bill";
 import { Countdown } from "@/components/Countdown";
 import { ContributeForm } from "@/components/ContributeForm";
+import { CctpPanel } from "@/components/CctpPanel";
 import { PoolActions } from "@/components/PoolActions";
 import { OrganizerPanel } from "@/components/OrganizerPanel";
 import { WithdrawalPanel } from "@/components/WithdrawalPanel";
 import { ShareBill } from "@/components/ShareBill";
-import { CctpPanel } from "@/components/CctpPanel";
 import { DEMO_POOL, fetchPool, fmtUsdc } from "@/lib/cuota";
 
 export const dynamic = "force-dynamic";
@@ -61,11 +65,13 @@ export default async function PoolPage({
   if (id === "demo") {
     return (
       <div className="wrap">
+        <BillNavigation id={id} />
         <div className="pool-layout">
           <div>
-            <p style={{ marginBottom: 18 }}>
+            <div className="bill-context">
+              <span className="eyebrow">ONE BILL. EVERY SHARE COUNTS.</span>
               <Countdown deadline={DEMO_POOL.deadline} />
-            </p>
+            </div>
             <Bill pool={DEMO_POOL} />
           </div>
           <div className="pool-side">
@@ -98,10 +104,17 @@ export default async function PoolPage({
           </h2>
           <p>{result.detail}</p>
           <p>
-            We would rather show you this than invent numbers. While you
-            wait, the demo bill shows exactly how a live bill will look.
+            We would rather show you this than invent numbers. While you wait,
+            the demo bill shows exactly how a live bill will look.
           </p>
-          <p style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <p
+            style={{
+              marginTop: 20,
+              display: "flex",
+              gap: 12,
+              flexWrap: "wrap",
+            }}
+          >
             <Link href="/pool/demo" className="btn btn-primary">
               See the demo bill
             </Link>
@@ -117,11 +130,13 @@ export default async function PoolPage({
   const pool = result.pool;
   return (
     <div className="wrap">
+      <BillNavigation id={id} />
       <div className="pool-layout">
         <div>
-          <p style={{ marginBottom: 18 }}>
+          <div className="bill-context">
+            <span className="eyebrow">BILL #{pool.id} / STELLAR TESTNET</span>
             <Countdown deadline={pool.deadline} />
-          </p>
+          </div>
           <Bill pool={pool} />
         </div>
         <div className="pool-side">

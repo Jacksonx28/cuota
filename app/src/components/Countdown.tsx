@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faClock } from "@fortawesome/free-solid-svg-icons";
 
-function remaining(deadline: number): { text: string; urgent: boolean; closed: boolean } {
+function remaining(deadline: number): {
+  text: string;
+  urgent: boolean;
+  closed: boolean;
+} {
   const diff = deadline - Math.floor(Date.now() / 1000);
   if (diff <= 0) return { text: "Deadline passed", urgent: true, closed: true };
   const d = Math.floor(diff / 86400);
@@ -21,8 +25,13 @@ function remaining(deadline: number): { text: string; urgent: boolean; closed: b
 }
 
 export function Countdown({ deadline }: { deadline: number }) {
-  const [state, setState] = useState(() => remaining(deadline));
+  const [state, setState] = useState({
+    text: "Checking time remaining…",
+    urgent: false,
+    closed: false,
+  });
   useEffect(() => {
+    setState(remaining(deadline));
     const t = setInterval(() => setState(remaining(deadline)), 1000);
     return () => clearInterval(t);
   }, [deadline]);

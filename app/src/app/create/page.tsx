@@ -9,9 +9,18 @@ import {
   faHandHoldingHeart,
 } from "@fortawesome/free-solid-svg-icons";
 import Link from "next/link";
-import { CIRCLE_USDC_SAC, Pool, TOKEN_ID, generateClaimCode, isValidAmount, saveClaimCode } from "@/lib/cuota";
+import {
+  CIRCLE_USDC_SAC,
+  Pool,
+  TOKEN_ID,
+  generateClaimCode,
+  isValidAmount,
+  saveClaimCode,
+} from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { createPool, fundMatch } from "@/lib/tx";
+import { Bill } from "@/components/Bill";
+import { faLock } from "@fortawesome/free-solid-svg-icons";
 import { WalletPicker } from "@/components/WalletPicker";
 import { ShareBill } from "@/components/ShareBill";
 import { TxStatus, TxState } from "@/components/TxStatus";
@@ -60,7 +69,8 @@ export default function CreatePage() {
   function validate(): Errors {
     const e: Errors = {};
     if (title.trim().length < 4)
-      e.title = "Give the bill a clear name, like “Rent for the Surulere flat”.";
+      e.title =
+        "Give the bill a clear name, like “Rent for the Surulere flat”.";
     if (!/^G[A-Z2-7]{55}$/.test(beneficiary.trim()))
       e.beneficiary =
         "That does not look like a Stellar account address. It starts with G and is 56 characters long.";
@@ -68,7 +78,8 @@ export default function CreatePage() {
     if (!isValidAmount(target))
       e.target = "Set a target above zero, in USDC, up to 7 decimal places.";
     if (!deadline || new Date(deadline).getTime() <= Date.now())
-      e.deadline = "Pick a deadline in the future. Miss it and everyone is refunded.";
+      e.deadline =
+        "Pick a deadline in the future. Miss it and everyone is refunded.";
     if (useMatch) {
       const ma = Number(matchAmount);
       const mt = Number(matchThreshold);
@@ -86,17 +97,33 @@ export default function CreatePage() {
     const e = validate();
     setErrors(e);
     setFormError(null);
-    if (Object.keys(e).length > 0) return;
+    if (Object.keys(e).length > 0) {
+      const first = Object.keys(e)[0];
+      const ids: Record<string, string> = {
+        matchAmount: "match-amount",
+        matchThreshold: "match-threshold",
+      };
+      document.getElementById(ids[first] || first)?.focus();
+      return;
+    }
     if (!signer) {
-      setFormError("Connect Freighter or pick the demo wallet first. The organiser signs the bill into existence, then can never touch the money.");
+      setFormError(
+        "Connect Freighter or pick the demo wallet first. The organiser signs the bill into existence, then can never touch the money.",
+      );
       return;
     }
     if (beneficiary.trim() === signer.address) {
-      setErrors({ beneficiary: "The beneficiary cannot be you. The organiser can never receive the pot; name the person or account the bill pays." });
+      setErrors({
+        beneficiary:
+          "The beneficiary cannot be you. The organiser can never receive the pot; name the person or account the bill pays.",
+      });
       return;
     }
     const deadlineSec = Math.floor(new Date(deadline).getTime() / 1000);
-    setTxState({ phase: "pending", label: "Writing the bill to the contract…" });
+    setTxState({
+      phase: "pending",
+      label: "Writing the bill to the contract…",
+    });
     const res = await createPool(signer, {
       title: title.trim(),
       beneficiary: beneficiary.trim(),
@@ -126,14 +153,27 @@ export default function CreatePage() {
       events: [],
     };
     if (useMatch) {
-      setTxState({ phase: "pending", label: "Bill created. Prefunding your matching pledge…" });
-      const match = await fundMatch(signer, pool.id, matchAmount, matchThreshold, deadlineSec);
+      setTxState({
+        phase: "pending",
+        label: "Bill created. Prefunding your matching pledge…",
+      });
+      const match = await fundMatch(
+        signer,
+        pool.id,
+        matchAmount,
+        matchThreshold,
+        deadlineSec,
+      );
       if (!match.ok) {
         setCreated(pool);
         setTxState({
           phase: "done",
           label: "",
-          result: { ok: false, txHash: res.txHash, error: `The bill is live (pool ${pool.id}), but the matching pledge failed: ${match.error}` },
+          result: {
+            ok: false,
+            txHash: res.txHash,
+            error: `The bill is live (pool ${pool.id}), but the matching pledge failed: ${match.error}`,
+          },
         });
         return;
       }
@@ -146,11 +186,19 @@ export default function CreatePage() {
         deadline: deadlineSec,
       };
       setCreated(pool);
-      setTxState({ phase: "done", label: "Bill created and matching pledge prefunded.", result: match });
+      setTxState({
+        phase: "done",
+        label: "Bill created and matching pledge prefunded.",
+        result: match,
+      });
       return;
     }
     setCreated(pool);
-    setTxState({ phase: "done", label: "Bill created on testnet.", result: res });
+    setTxState({
+      phase: "done",
+      label: "Bill created on testnet.",
+      result: res,
+    });
   }
 
   const fieldError = (id: string, msg?: string) =>
@@ -161,124 +209,150 @@ export default function CreatePage() {
     ) : null;
 
   return (
-    <div className="narrow">
+    <div className="wrap">
       <div className="page-head">
-        <h1>Start a bill</h1>
+        <span className="eyebrow">ONE PURPOSE. EVERYONE TOGETHER.</span>
+        <h1>Let’s make it happen.</h1>
         <p>
-          Name the bill, name who gets paid, set the target. Once created,
-          the beneficiary cannot be changed, including by you. That is the
-          point.
+          Start a bill, name the beneficiary, and bring your people together.
+          The destination is fixed from the moment you create it.
         </p>
       </div>
 
-      <form className="form-card" onSubmit={onSubmit} noValidate>
-        {formError && (
-          <div className="form-error" role="alert">
-            {formError}
-          </div>
-        )}
+      <div className="workspace-grid">
+        <div className="workspace-main">
+          <form className="form-card" onSubmit={onSubmit} noValidate>
+            {formError && (
+              <div className="form-error" role="alert">
+                {formError}
+              </div>
+            )}
 
-        <div className="field">
-          <label htmlFor="title">Bill title</label>
-          <p className="hint" id="title-hint">
-            What the money is for, in plain words. Contributors see this first.
-          </p>
-          <input
-            id="title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="School fees for Ada, second term"
-            aria-describedby={`title-hint${errors.title ? " title-error" : ""}`}
-            aria-invalid={Boolean(errors.title)}
-            required
-          />
-          {fieldError("title", errors.title)}
-        </div>
+            <h2 className="form-section-title">
+              <span>01</span> The purpose & the person
+            </h2>
+            <div className="field">
+              <label htmlFor="title">Bill title</label>
+              <p className="hint" id="title-hint">
+                What the money is for, in plain words. Contributors see this
+                first.
+              </p>
+              <input
+                id="title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="School fees for Ada, second term"
+                aria-describedby={`title-hint${errors.title ? " title-error" : ""}`}
+                aria-invalid={Boolean(errors.title)}
+                required
+              />
+              {fieldError("title", errors.title)}
+            </div>
 
-        <div className="field">
-          <label htmlFor="beneficiary">Beneficiary Stellar address</label>
-          <p className="hint" id="beneficiary-hint">
-            The only account this bill can ever pay. Check it twice, it is
-            locked into the contract.
-          </p>
-          <input
-            id="beneficiary"
-            type="text"
-            value={beneficiary}
-            onChange={(e) => setBeneficiary(e.target.value)}
-            placeholder="G…"
-            autoComplete="off"
-            spellCheck={false}
-            aria-describedby={`beneficiary-hint${errors.beneficiary ? " beneficiary-error" : ""}`}
-            aria-invalid={Boolean(errors.beneficiary)}
-            required
-          />
-          {fieldError("beneficiary", errors.beneficiary)}
-        </div>
+            <div className="field">
+              <label htmlFor="beneficiary">Beneficiary Stellar address</label>
+              <p className="hint" id="beneficiary-hint">
+                The only account this bill can ever pay. Check it twice, it is
+                locked into the contract.
+              </p>
+              <input
+                id="beneficiary"
+                type="text"
+                value={beneficiary}
+                onChange={(e) => setBeneficiary(e.target.value)}
+                placeholder="G…"
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby={`beneficiary-hint${errors.beneficiary ? " beneficiary-error" : ""}`}
+                aria-invalid={Boolean(errors.beneficiary)}
+                required
+              />
+              {fieldError("beneficiary", errors.beneficiary)}
+            </div>
 
-        <div className="field">
-          <label htmlFor="target">Target (USDC)</label>
-          <p className="hint" id="target-hint">
-            All or nothing. Reach it by the deadline or everyone is refunded.
-          </p>
-          <input
-            id="target"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            placeholder="600"
-            aria-describedby={`target-hint${errors.target ? " target-error" : ""}`}
-            aria-invalid={Boolean(errors.target)}
-            required
-          />
-          {fieldError("target", errors.target)}
-        </div>
+            <h2 className="form-section-title">
+              <span>02</span> The goal & the deadline
+            </h2>
+            <div className="field">
+              <label htmlFor="target">Target (USDC)</label>
+              <p className="hint" id="target-hint">
+                All or nothing. Reach it by the deadline or everyone is
+                refunded.
+              </p>
+              <input
+                id="target"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                placeholder="600"
+                aria-describedby={`target-hint${errors.target ? " target-error" : ""}`}
+                aria-invalid={Boolean(errors.target)}
+                required
+              />
+              {fieldError("target", errors.target)}
+            </div>
 
-        <div className="field">
-          <label htmlFor="deadline">Deadline</label>
-          <p className="hint" id="deadline-hint">
-            After this moment an unmet target triggers automatic refunds.
-          </p>
-          <input
-            id="deadline"
-            type="datetime-local"
-            value={deadline}
-            onChange={(e) => setDeadline(e.target.value)}
-            aria-describedby={`deadline-hint${errors.deadline ? " deadline-error" : ""}`}
-            aria-invalid={Boolean(errors.deadline)}
-            required
-          />
-          {fieldError("deadline", errors.deadline)}
-        </div>
+            <div className="field">
+              <label htmlFor="deadline">Deadline</label>
+              <p className="hint" id="deadline-hint">
+                After this moment, refunds can be triggered if the target is
+                missed.
+              </p>
+              <input
+                id="deadline"
+                type="datetime-local"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                aria-describedby={`deadline-hint${errors.deadline ? " deadline-error" : ""}`}
+                aria-invalid={Boolean(errors.deadline)}
+                required
+              />
+              {fieldError("deadline", errors.deadline)}
+            </div>
 
-        <div className="field">
-          <label id="claim-code-label">Claim code for the beneficiary</label>
-          <p className="hint">
-            Generated for you. Give it to the beneficiary through a channel
-            you trust. They will type it to claim, and claiming costs them
-            zero XLM.
-          </p>
-          <div className="claim-code-box" aria-labelledby="claim-code-label">
-            <span className="code">{claimCode || "Generating…"}</span>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={copyCode}>
-              <FontAwesomeIcon icon={copied ? faCheck : faCopy} aria-hidden="true" />
-              {copied ? "Copied" : "Copy code"}
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              onClick={() => setClaimCode(generateClaimCode())}
-            >
-              New code
-            </button>
-          </div>
-        </div>
+            <h2 className="form-section-title">
+              <span>03</span> The key to getting paid
+            </h2>
+            <div className="field">
+              <label id="claim-code-label">
+                Claim code for the beneficiary
+              </label>
+              <p className="hint">
+                Generated for you. Give it to the beneficiary through a channel
+                you trust. They will type it to claim, and claiming costs them
+                zero XLM.
+              </p>
+              <div
+                className="claim-code-box"
+                aria-labelledby="claim-code-label"
+              >
+                <span className="code">{claimCode || "Generating…"}</span>
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={copyCode}
+                >
+                  <FontAwesomeIcon
+                    icon={copied ? faCheck : faCopy}
+                    aria-hidden="true"
+                  />
+                  {copied ? "Copied" : "Copy code"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={() => setClaimCode(generateClaimCode())}
+                >
+                  New code
+                </button>
+              </div>
+            </div>
 
-        <div className="field">
+                    <div className="field">
           <label htmlFor="token-choice">Bill currency</label>
           <p className="hint" id="token-hint">
             Demo USDC is funded free in one click, best for trying Cuota.
@@ -298,90 +372,160 @@ export default function CreatePage() {
           </select>
         </div>
 
-        <div className="field">
-          <div className="check-row">
-            <input
-              id="use-match"
-              type="checkbox"
-              checked={useMatch}
-              onChange={(e) => setUseMatch(e.target.checked)}
-            />
-            <label htmlFor="use-match">
-              <FontAwesomeIcon icon={faHandHoldingHeart} aria-hidden="true" /> Add a
-              conditional matching pledge
-            </label>
-          </div>
-          <p className="hint" style={{ marginTop: 8 }}>
-            A matcher adds their amount only when the group reaches a
-            threshold. Good for the friend who says “show me you are serious
-            first”.
-          </p>
-        </div>
-
-        {useMatch && (
-          <>
-            <div className="field">
-              <label htmlFor="match-amount">Matching amount (USDC)</label>
-              <input
-                id="match-amount"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={matchAmount}
-                onChange={(e) => setMatchAmount(e.target.value)}
-                placeholder="150"
-                aria-describedby={errors.matchAmount ? "match-amount-error" : undefined}
-                aria-invalid={Boolean(errors.matchAmount)}
-              />
-              {fieldError("match-amount", errors.matchAmount)}
+<div className="field">
+              <div className="check-row">
+                <input
+                  id="use-match"
+                  type="checkbox"
+                  checked={useMatch}
+                  onChange={(e) => setUseMatch(e.target.checked)}
+                />
+                <label htmlFor="use-match">
+                  <FontAwesomeIcon
+                    icon={faHandHoldingHeart}
+                    aria-hidden="true"
+                  />{" "}
+                  Add a conditional matching pledge
+                </label>
+              </div>
+              <p className="hint" style={{ marginTop: 8 }}>
+                A matcher adds their amount only when the group reaches a
+                threshold. Good for the friend who says “show me you are serious
+                first”.
+              </p>
             </div>
-            <div className="field">
-              <label htmlFor="match-threshold">Unlocks when collected reaches (USDC)</label>
-              <input
-                id="match-threshold"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={matchThreshold}
-                onChange={(e) => setMatchThreshold(e.target.value)}
-                placeholder="400"
-                aria-describedby={errors.matchThreshold ? "match-threshold-error" : undefined}
-                aria-invalid={Boolean(errors.matchThreshold)}
-              />
-              {fieldError("match-threshold", errors.matchThreshold)}
-            </div>
-          </>
-        )}
 
-        <WalletPicker />
-        <button type="submit" className="btn btn-primary" disabled={busy} style={{ width: "100%" }}>
-          <FontAwesomeIcon icon={faPenToSquare} aria-hidden="true" />
-          {busy ? "Writing the bill…" : "Create this bill on testnet"}
-        </button>
-        <p className="muted" style={{ marginTop: 14, fontSize: 14.5 }}>
-          You sign once to create the bill. Creating it never gives you
-          custody of the money that follows. Share the pool link with
-          family, friends, or any group; anyone with it can pay a share.
-        </p>
-        <TxStatus state={txState} />
-      </form>
-      {created && (
-        <>
-          <div className="form-card" style={{ marginTop: 24 }}>
-            <h2 className="serif" style={{ fontSize: 26, marginBottom: 8 }}>Your bill is live</h2>
-            <p style={{ marginTop: 0 }}>
-              Pool {created.id}. Send the pool link to everyone chipping
-              in, and the claim link to the beneficiary privately.
+            {useMatch && (
+              <>
+                <div className="field">
+                  <label htmlFor="match-amount">Matching amount (USDC)</label>
+                  <input
+                    id="match-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    value={matchAmount}
+                    onChange={(e) => setMatchAmount(e.target.value)}
+                    placeholder="150"
+                    aria-describedby={
+                      errors.matchAmount ? "match-amount-error" : undefined
+                    }
+                    aria-invalid={Boolean(errors.matchAmount)}
+                  />
+                  {fieldError("match-amount", errors.matchAmount)}
+                </div>
+                <div className="field">
+                  <label htmlFor="match-threshold">
+                    Unlocks when collected reaches (USDC)
+                  </label>
+                  <input
+                    id="match-threshold"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    value={matchThreshold}
+                    onChange={(e) => setMatchThreshold(e.target.value)}
+                    placeholder="400"
+                    aria-describedby={
+                      errors.matchThreshold
+                        ? "match-threshold-error"
+                        : undefined
+                    }
+                    aria-invalid={Boolean(errors.matchThreshold)}
+                  />
+                  {fieldError("match-threshold", errors.matchThreshold)}
+                </div>
+              </>
+            )}
+
+            <WalletPicker />
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={busy || Boolean(created)}
+              style={{ width: "100%" }}
+            >
+              <FontAwesomeIcon icon={faPenToSquare} aria-hidden="true" />
+              {created
+                ? "Bill created"
+                : busy
+                  ? "Writing the bill…"
+                  : "Create this bill on testnet"}
+            </button>
+            <p className="muted" style={{ marginTop: 14, fontSize: 14.5 }}>
+              You sign once to create the bill. Creating it never gives you
+              custody of the money that follows. Share the pool link with
+              family, friends, or any group; anyone with it can pay a share.
             </p>
-            <Link href={`/pool/${created.id}`} className="btn btn-primary">
-              Open the bill
-            </Link>
+            <TxStatus state={txState} />
+          </form>
+          {created && (
+            <>
+              <div className="form-card" style={{ marginTop: 24 }}>
+                <h2 className="serif" style={{ fontSize: 26, marginBottom: 8 }}>
+                  Your bill is live
+                </h2>
+                <p style={{ marginTop: 0 }}>
+                  Pool {created.id}. Send the pool link to everyone chipping in,
+                  and the claim link to the beneficiary privately.
+                </p>
+                <Link href={`/pool/${created.id}`} className="btn btn-primary">
+                  Open the bill
+                </Link>
+              </div>
+              <ShareBill pool={created} claimCode={claimCode} />
+            </>
+          )}
+        </div>
+        <aside className="workspace-aside" aria-label="Bill preview">
+          <div className="preview-card">
+            <div className="eyebrow">
+              <span>YOUR BILL, TAKING SHAPE</span>
+              <span>PREVIEW</span>
+            </div>
+            <Bill
+              showStamp={false}
+              pool={{
+                id: "preview",
+                title: title || "Something worth coming together for.",
+                beneficiary: beneficiary || "G…",
+                beneficiaryLabel: beneficiary
+                  ? undefined
+                  : "Your chosen beneficiary",
+                organizer: "",
+                tokenId: tokenChoice === "circle" ? CIRCLE_USDC_SAC : TOKEN_ID,
+                targetUsdc: Number(target) > 0 ? Number(target) : 600,
+                raisedUsdc: 0,
+                contributedUsdc: 0,
+                deadline: deadline
+                  ? Math.floor(new Date(deadline).getTime() / 1000)
+                  : 0,
+                status: "open",
+                claimed: false,
+                contributions: [],
+                events: [],
+              }}
+            />
+            <p className="preview-foot">
+              <FontAwesomeIcon icon={faLock} />
+              This is a preview. Your bill goes on chain only after you create
+              it and sign.
+            </p>
           </div>
-          <ShareBill pool={created} claimCode={claimCode} />
-        </>
-      )}
+          <div className="aside-note">
+            <h3>A little clarity goes a long way.</h3>
+            <ul>
+              <li>Use a name everyone recognises.</li>
+              <li>Check the beneficiary address carefully.</li>
+              <li>Share the claim code privately.</li>
+              <li>Keep the goal achievable.</li>
+            </ul>
+            <p>Testnet only. These tokens have no cash value.</p>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
