@@ -51,11 +51,6 @@ and CCTP crediting):
 | CCTP adapter contract | `CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7` |
 | Adapter deploy | `fdda7015425e4665eb2cee6840949fd742b6bd58506b61823016b33ceff51ad6` |
 | Circle-USDC pool created | `d05979490e71e3cbefb0d06c3f9a8f950dfa6af968534aa686e60783fb0de84c` |
-| Cover contribution (60, unlocked match 40) | `001576101275b4eb3412c11ffd94e9dc3e90c83b75064e584edf9019a4916d80` |
-| Claim incl. covered money + match (100) | `9a6cf3e71a997b11d573b6efcf107b6160733535cedae26e654ea712f7107e96` |
-| Missed-target refund to payer (30) | `9df5235769e110f433eeb9a7ea878b72bf247d39f7c6fe7ede76bc22a8f46248` |
-| Cancel refund to payer (25) | `503cdfb3bca3989f0895bdc269ecb7f9d2351fa93e044b7e0bc4d99e12985a84` |
-| Payer withdrawal of covered share (30) | `57b9054d3c4dcd22c1499104bdf1ba70cf39d30904660df9b428d5a6c3c35b19` |
 
 Cover-my-share proof (2026-12-17, fresh wallets, 13/13 rows,
 `prep/proof-cover.json`, script `scripts/deploy-cover.mjs`): covered money
@@ -65,12 +60,18 @@ cancelled pools; the covered person with no money of their own could not
 vote on the payer's exit; the payer withdrew the covered share after a
 majority vote waiver. Contract tests 25/25.
 
-Cover-my-share contract (2026-12-17, superseded by the contract above;
-cover proof hashes below belong to it):
+Cover-my-share proof hashes belong to the cover contract below
+(2026-12-17, superseded the same day by the current contract above,
+which carries the same cover code plus CCTP crediting):
 
 | Item | Value |
 |---|---|
 | Cover contract | `CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF` |
+| Cover contribution (60, unlocked match 40) | `001576101275b4eb3412c11ffd94e9dc3e90c83b75064e584edf9019a4916d80` |
+| Claim incl. covered money + match (100) | `9a6cf3e71a997b11d573b6efcf107b6160733535cedae26e654ea712f7107e96` |
+| Missed-target refund to payer (30) | `9df5235769e110f433eeb9a7ea878b72bf247d39f7c6fe7ede76bc22a8f46248` |
+| Cancel refund to payer (25) | `503cdfb3bca3989f0895bdc269ecb7f9d2351fa93e044b7e0bc4d99e12985a84` |
+| Payer withdrawal of covered share (30) | `57b9054d3c4dcd22c1499104bdf1ba70cf39d30904660df9b428d5a6c3c35b19` |
 
 Previous contract (2026-12-16, superseded):
 
