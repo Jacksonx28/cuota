@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faReceipt, faWallet } from "@fortawesome/free-solid-svg-icons";
+import { faWallet } from "@fortawesome/free-solid-svg-icons";
+import { CuotaMark } from "./Logo";
 import { shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 
@@ -42,9 +43,7 @@ export function Header() {
     <header className="site-header">
       <div className="wrap">
         <Link href="/" className="wordmark" aria-label="Cuota home">
-          <span className="mark" aria-hidden="true">
-            <FontAwesomeIcon icon={faReceipt} />
-          </span>
+          <CuotaMark size={32} />
           Cuota
         </Link>
         <nav className="site-nav" aria-label="Main">

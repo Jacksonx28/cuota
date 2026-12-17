@@ -76,11 +76,6 @@ a:hover { color: var(--text); }
   text-decoration: none; display: inline-flex; align-items: center; gap: 10px;
   min-height: 44px;
 }
-.wordmark .mark {
-  width: 30px; height: 30px; border-radius: 8px; background: var(--text);
-  display: inline-grid; place-items: center; color: var(--marigold);
-  font-size: 15px;
-}
 .site-nav { display: flex; gap: 4px; margin-left: auto; align-items: center; flex-wrap: wrap; }
 .site-nav a {
   color: var(--text); text-decoration: none; font-weight: 550;
