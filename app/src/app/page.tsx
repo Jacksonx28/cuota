@@ -23,9 +23,6 @@ export default function Landing() {
     <>
       <section className="landing-hero wrap">
         <div className="hero-copy">
-          <div className="eyebrow">
-            <span className="status-dot" /> SHARED BILLS. SHARED PEACE OF MIND.
-          </div>
           <h1>
             All together.
             <br />
