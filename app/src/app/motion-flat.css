@@ -137,3 +137,57 @@ body, .site-header, .site-footer, .mobile-sidebar, .usecase-card,
   .flow2-route.is-active { animation: none; stroke-dasharray: none; }
   .flow2-dot { display: none; }
 }
+
+/* ---- curved corners: highlights/hovers follow container radius ---- */
+/* FAQ: one rounded container, items clipped to the curve */
+.faq-list {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.faq-list details {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.25s ease;
+}
+.faq-list details:first-child { padding-top: 20px; }
+.faq-list details:last-child { border-bottom: 0; }
+.faq-list details:hover,
+.faq-list details[open] { background: var(--surface-warm); }
+.faq-list summary { border-radius: 10px; }
+.faq-list summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+[data-theme="dark"] .faq-list { background: var(--surface); border-color: var(--line); }
+[data-theme="dark"] .faq-list details { background: transparent; }
+[data-theme="dark"] .faq-list details:hover,
+[data-theme="dark"] .faq-list details[open] { background: var(--surface-warm); }
+
+/* every hover/highlight background is curved, never square */
+.site-nav a,
+.site-nav a[aria-current="page"],
+.sidebar-nav a,
+.wallet-menu-item,
+.pool-subnav a,
+.bill-filters button,
+.quick-amounts button,
+.flow-step-buttons button,
+.flow2-steps button,
+.film-endings button,
+.theme-toggle,
+.theme-toggle-sidebar,
+.nav-toggle,
+.btn { border-radius: 10px; }
+.pool-subnav { border-radius: 12px; overflow: hidden; }
+.wallet-menu { border-radius: 14px; overflow: hidden; }
+.footer-links a {
+  border-radius: 8px;
+  padding: 4px 8px;
+  margin: -4px -8px;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+.footer-links a:hover { background: var(--surface-warm); }
+.usecase-card, .feature-card, .form-card, .state-card, .step,
+.bill, .note-card, .aside-note, .empty-bills { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .faq-list details, .footer-links a { transition: none !important; }
+}
