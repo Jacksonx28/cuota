@@ -36,11 +36,14 @@ async function buildInvoke(
   signer: Signer,
   method: string,
   args: ScVal[],
+  contractId: string = CONTRACT_ID,
 ): Promise<{ S: Sdk; assembledXdr: string; simReturn: unknown }> {
   const S = await import("@stellar/stellar-sdk");
   const server = new S.rpc.Server(RPC_URL);
   const account = await server.getAccount(signer.address);
-  const contract = new S.Contract(CONTRACT_ID);
+  // Writes route to the pool's own contract: legacy bills keep their
+  // original terms and must never be written to the current contract.
+  const contract = new S.Contract(contractId);
   const tx = new S.TransactionBuilder(account, {
     fee: "1000000",
     networkPassphrase: NETWORK_PASSPHRASE,
@@ -122,9 +125,10 @@ async function invoke(
   signer: Signer,
   method: string,
   args: ScVal[],
+  contractId: string = CONTRACT_ID,
 ): Promise<WriteResult> {
   try {
-    const { S, assembledXdr } = await buildInvoke(signer, method, args);
+    const { S, assembledXdr } = await buildInvoke(signer, method, args, contractId);
     const signedXdr = await signer.signTx(assembledXdr);
     return await submitAndPoll(S, signedXdr);
   } catch (e) {
@@ -163,13 +167,14 @@ export async function contribute(
   signer: Signer,
   poolId: string,
   amount: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "contribute", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(signer.address).toScVal(),
     S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
-  ]);
+  ], contractId);
 }
 
 export async function contributeFor(
@@ -178,6 +183,7 @@ export async function contributeFor(
   coveredFor: string,
   coveredName: string,
   amount: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "contribute_for", [
@@ -186,7 +192,7 @@ export async function contributeFor(
     new S.Address(coveredFor).toScVal(),
     S.nativeToScVal(coveredName.slice(0, 40), { type: "string" }),
     S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
-  ]);
+  ], contractId);
 }
 
 export async function fundMatch(
@@ -195,6 +201,7 @@ export async function fundMatch(
   amount: string,
   threshold: string,
   matchDeadline: number,
+  contractId?: string,
 ): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "fund_match", [
@@ -203,7 +210,7 @@ export async function fundMatch(
     S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
     S.nativeToScVal(toBaseUnits(threshold), { type: "i128" }),
     S.nativeToScVal(BigInt(matchDeadline), { type: "u64" }),
-  ]);
+  ], contractId);
 }
 
 /** Organiser-only claim-code rotation (lost-code recovery). */
@@ -211,6 +218,7 @@ export async function rotateClaimCode(
   signer: Signer,
   poolId: string,
   newClaimCode: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   const hash = await sha256Bytes(newClaimCode);
@@ -218,7 +226,7 @@ export async function rotateClaimCode(
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(signer.address).toScVal(),
     S.nativeToScVal(Buffer.from(hash), { type: "bytes" }),
-  ]);
+  ], contractId);
 }
 
 /** Organiser-only cancel before target met. Organiser receives nothing;
@@ -226,24 +234,26 @@ export async function rotateClaimCode(
 export async function cancelPool(
   signer: Signer,
   poolId: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "cancel_pool", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(signer.address).toScVal(),
-  ]);
+  ], contractId);
 }
 
 export async function refundContributor(
   signer: Signer,
   poolId: string,
   contributor: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "refund", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(contributor).toScVal(),
-  ]);
+  ], contractId);
 }
 
 /** Trigger one source's pro-rata excess refund. Anyone may trigger;
@@ -252,19 +262,20 @@ export async function refundExcess(
   signer: Signer,
   poolId: string,
   who: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "excess_refund", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(who).toScVal(),
-  ]);
+  ], contractId);
 }
 
-export async function refundMatch(signer: Signer, poolId: string): Promise<WriteResult> {
+export async function refundMatch(signer: Signer, poolId: string, contractId?: string): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "match_refund", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
-  ]);
+  ], contractId);
 }
 
 /**
@@ -277,20 +288,26 @@ export async function claimViaSponsor(
   signer: Signer,
   poolId: string,
   rawClaimCode: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const claimCode = normalizeClaimCode(rawClaimCode);
   try {
     const S = await import("@stellar/stellar-sdk");
-    const { assembledXdr } = await buildInvoke(signer, "claim", [
-      S.nativeToScVal(BigInt(poolId), { type: "u64" }),
-      new S.Address(signer.address).toScVal(),
-      S.nativeToScVal(Buffer.from(claimCode, "utf8"), { type: "bytes" }),
-    ]);
+    const { assembledXdr } = await buildInvoke(
+      signer,
+      "claim",
+      [
+        S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+        new S.Address(signer.address).toScVal(),
+        S.nativeToScVal(Buffer.from(claimCode, "utf8"), { type: "bytes" }),
+      ],
+      contractId,
+    );
     const signedInnerXdr = await signer.signTx(assembledXdr);
     const res = await fetch("/api/sponsor/claim", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ poolId: Number(poolId), claimCode, signedInnerXdr }),
+      body: JSON.stringify({ poolId: Number(poolId), claimCode, signedInnerXdr, contractId }),
     });
     const body = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -358,6 +375,7 @@ export async function onboardViaSponsor(
   poolId: string,
   rawClaimCode: string,
   assetIssuer: string,
+  contractId?: string,
 ): Promise<WriteResult> {
   const claimCode = normalizeClaimCode(rawClaimCode);
   try {
@@ -401,7 +419,7 @@ export async function onboardViaSponsor(
     const res = await fetch("/api/sponsor/onboard", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ poolId: Number(poolId), claimCode, signedXdr }),
+      body: JSON.stringify({ poolId: Number(poolId), claimCode, signedXdr, contractId }),
     });
     const body = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -471,45 +489,46 @@ export async function fundDemoWallet(signer: Signer): Promise<WriteResult> {
   }
 }
 
-export async function requestWithdrawal(signer: Signer, poolId: string): Promise<WriteResult> {
+export async function requestWithdrawal(signer: Signer, poolId: string, contractId?: string): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "request_withdrawal", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(signer.address).toScVal(),
-  ]);
+  ], contractId);
 }
-export async function cancelWithdrawalRequest(signer: Signer, poolId: string): Promise<WriteResult> {
+export async function cancelWithdrawalRequest(signer: Signer, poolId: string, contractId?: string): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "cancel_withdrawal_request", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(signer.address).toScVal(),
-  ]);
+  ], contractId);
 }
-export async function approveWithdrawal(signer: Signer, poolId: string, contributor: string): Promise<WriteResult> {
+export async function approveWithdrawal(signer: Signer, poolId: string, contributor: string, contractId?: string): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "approve_withdrawal", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(contributor).toScVal(),
     new S.Address(signer.address).toScVal(),
-  ]);
+  ], contractId);
 }
-export async function withdrawShare(signer: Signer, poolId: string): Promise<WriteResult> {
+export async function withdrawShare(signer: Signer, poolId: string, contractId?: string): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "withdraw", [
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(signer.address).toScVal(),
-  ]);
+  ], contractId);
 }
 
 /** Read open withdrawal requests + votes for a pool's contributors. */
 export async function fetchWithdrawals(
   poolId: string,
   contributors: string[],
+  contractId: string = CONTRACT_ID,
 ): Promise<Record<string, { requestedAt: number; votes: number }>> {
   const S = await import("@stellar/stellar-sdk");
-  const { CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL } = await import("@/lib/cuota");
+  const { NETWORK_PASSPHRASE, RPC_URL } = await import("@/lib/cuota");
   const server = new S.rpc.Server(RPC_URL);
-  const contract = new S.Contract(CONTRACT_ID);
+  const contract = new S.Contract(contractId);
   const source = new S.Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
   const out: Record<string, { requestedAt: number; votes: number }> = {};
   for (const who of contributors) {

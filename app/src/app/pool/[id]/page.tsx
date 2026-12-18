@@ -15,15 +15,19 @@ import { OrganizerPanel } from "@/components/OrganizerPanel";
 import { WithdrawalPanel } from "@/components/WithdrawalPanel";
 import { ShareBill } from "@/components/ShareBill";
 import { DEMO_POOL, fetchPool, fmtUsdc } from "@/lib/cuota";
+import { MyReceipts } from "@/components/TxReceipts";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ c?: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const { c } = await searchParams;
   if (id === "demo") {
     return {
       title: "Demo bill: Mama's hospital bill, Ward 4 | Cuota",
@@ -31,7 +35,7 @@ export async function generateMetadata({
         "Sample Cuota bill. Anyone with the link can pay their share; the organiser cannot touch the money.",
     };
   }
-  const result = await fetchPool(id);
+  const result = await fetchPool(id, c);
   if (!result.ok) return { title: "Cuota bill" };
   const pool = result.pool;
   const title = `${pool.title} | Cuota`;
@@ -49,7 +53,7 @@ export default async function PoolPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ coverFor?: string; coverName?: string; coverAmount?: string }>;
+  searchParams: Promise<{ coverFor?: string; coverName?: string; coverAmount?: string; c?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -83,7 +87,7 @@ export default async function PoolPage({
     );
   }
 
-  const result = await fetchPool(id);
+  const result = await fetchPool(id, sp.c);
 
   if (!result.ok) {
     const unreachable = result.reason === "chain-unreachable";
@@ -130,11 +134,22 @@ export default async function PoolPage({
   const pool = result.pool;
   return (
     <div className="wrap">
-      <BillNavigation id={id} />
+      <BillNavigation id={id} contractTag={pool.contractTag} />
+      {pool.legacy && (
+        <p className="state-card" role="note" style={{ marginBottom: 18 }}>
+          This bill lives on an earlier Cuota contract ({pool.contractLabel.toLowerCase()}).
+          It keeps its original terms:{" "}
+          {pool.supportsExcessRefund
+            ? "excess refunds apply."
+            : "if the group overfunds, the beneficiary claims the full amount, excess included, and there is no pro-rata excess refund on this bill."}{" "}
+          New bills get the current rules. Nothing about this bill was moved
+          or changed by the redeploy.
+        </p>
+      )}
       <div className="pool-layout">
         <div>
           <div className="bill-context">
-            <span className="eyebrow">BILL #{pool.id} / STELLAR TESTNET</span>
+            <span className="eyebrow">BILL #{pool.id} / STELLAR TESTNET{pool.legacy ? " / EARLIER CONTRACT" : ""}</span>
             <Countdown deadline={pool.deadline} />
           </div>
           <Bill pool={pool} />
@@ -144,7 +159,8 @@ export default async function PoolPage({
           <PoolActions pool={pool} />
           <OrganizerPanel pool={pool} />
           <WithdrawalPanel pool={pool} />
-          <CctpPanel pool={pool} />
+          <MyReceipts pool={pool} />
+          {pool.supportsCctp && <CctpPanel pool={pool} />}
           <ShareBill pool={pool} />
         </div>
       </div>

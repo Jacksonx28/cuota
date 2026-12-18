@@ -11,7 +11,8 @@ import {
   faMagnifyingGlass,
   faRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
-import { fetchMyBills, fmtUsdc, loadClaimCode, type MyBill } from "@/lib/cuota";
+import { fetchMyBills, fmtUsdc, loadClaimCode, poolHref, type MyBill } from "@/lib/cuota";
+import { ReceiptList } from "@/components/TxReceipts";
 import { useWallet } from "@/lib/wallet";
 
 const STAMP: Record<string, { label: string; cls: string }> = {
@@ -23,7 +24,7 @@ const STAMP: Record<string, { label: string; cls: string }> = {
   cancelled: { label: "CANCELLED", cls: "stamp-cancelled" },
 };
 
-const CACHE_PREFIX = "cuota-my-bills-cache-";
+const CACHE_PREFIX = "cuota-my-bills-cache-v2-";
 
 /** Last good read for this wallet, so a flaky RPC never blanks the page.
  *  Shown only while refreshing or after retries fail, always labelled. */
@@ -306,15 +307,15 @@ export default function MyBills() {
           </div>
         )}
         <div className="bills-grid">
-          {visibleBills?.map(({ pool, roles }) => {
+          {visibleBills?.map(({ pool, roles, myContributionUsdc, receipts, receiptsAgedOut }) => {
             const stamp = STAMP[pool.status] ?? STAMP.open;
             const code =
               roles.includes("Organiser") && typeof window !== "undefined"
-                ? loadClaimCode(pool.id)
+                ? loadClaimCode(pool.id, pool.contractId)
                 : null;
             return (
               <article
-                key={pool.id}
+                key={`${pool.contractId}:${pool.id}`}
                 className="bill"
                 style={{ marginBottom: 18, maxWidth: 640 }}
               >
@@ -323,6 +324,7 @@ export default function MyBills() {
                     <div className="bill-title">{pool.title}</div>
                     <div className="bill-meta">
                       Bill #{pool.id} · {roles.join(" · ")}
+                      {pool.legacy ? ` · Earlier contract (${pool.contractTag})` : ""}
                     </div>
                   </div>
                   <span className={`stamp ${stamp.cls}`}>{stamp.label}</span>
@@ -335,6 +337,25 @@ export default function MyBills() {
                     of {fmtUsdc(pool.targetUsdc)} USDC
                   </span>
                 </p>
+                {myContributionUsdc !== undefined && myContributionUsdc > 0 && (
+                  <p className="bill-meta">
+                    You contributed {fmtUsdc(myContributionUsdc)} USDC
+                  </p>
+                )}
+                {receipts.length > 0 && (
+                  <div style={{ margin: "12px 0" }}>
+                    <p className="bill-meta" style={{ marginBottom: 6 }}>
+                      Your transaction receipts
+                    </p>
+                    <ReceiptList events={receipts} />
+                  </div>
+                )}
+                {receipts.length === 0 && receiptsAgedOut && (
+                  <p className="bill-meta">
+                    Receipt hashes aged out of the RPC window (about 7
+                    days); amounts above are read from contract storage.
+                  </p>
+                )}
                 {code && (
                   <p className="bill-meta">
                     Claim code saved in this browser:{" "}
@@ -343,7 +364,7 @@ export default function MyBills() {
                 )}
                 <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                   <Link
-                    href={`/pool/${pool.id}`}
+                    href={poolHref(pool)}
                     className="btn btn-quiet btn-sm"
                   >
                     <FontAwesomeIcon icon={faReceipt} aria-hidden="true" /> Open
@@ -351,14 +372,14 @@ export default function MyBills() {
                   </Link>
                   {roles.includes("Beneficiary") && !pool.claimed && (
                     <Link
-                      href={`/pool/${pool.id}/claim`}
+                      href={poolHref(pool, "/claim")}
                       className="btn btn-marigold btn-sm"
                     >
                       Claim
                     </Link>
                   )}
                   <Link
-                    href={`/pool/${pool.id}/receipt`}
+                    href={poolHref(pool, "/receipt")}
                     className="btn btn-quiet btn-sm"
                   >
                     Receipt

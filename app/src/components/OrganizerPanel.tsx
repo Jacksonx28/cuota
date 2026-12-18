@@ -24,8 +24,8 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
   const busy = txState.phase === "pending";
 
   useEffect(() => {
-    setSavedCode(loadClaimCode(pool.id));
-  }, [pool.id]);
+    setSavedCode(loadClaimCode(pool.id, pool.contractId));
+  }, [pool.id, pool.contractId]);
 
   if (pool.isDemo || pool.claimed || pool.cancelled) return null;
   if (!signer || signer.address !== pool.organizer) return null;
@@ -44,9 +44,9 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
     if (!signer) return;
     const fresh = generateClaimCode();
     setTxState({ phase: "pending", label: "Rotating the claim code…" });
-    const result = await rotateClaimCode(signer, pool.id, fresh);
+    const result = await rotateClaimCode(signer, pool.id, fresh, pool.contractId);
     if (result.ok) {
-      saveClaimCode(pool.id, fresh);
+      saveClaimCode(pool.id, fresh, pool.contractId);
       setSavedCode(fresh);
     }
     setTxState({
@@ -61,7 +61,7 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
   async function cancel() {
     if (!signer) return;
     setTxState({ phase: "pending", label: "Cancelling this bill…" });
-    const result = await cancelPool(signer, pool.id);
+    const result = await cancelPool(signer, pool.id, pool.contractId);
     setTxState({
       phase: "done",
       label: result.ok
@@ -72,7 +72,7 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
     if (result.ok) setTimeout(() => window.location.reload(), 1600);
   }
 
-  const canCancel = pool.raisedUsdc < pool.targetUsdc;
+  const canCancel = pool.supportsCancelExit && pool.raisedUsdc < pool.targetUsdc;
 
   return (
     <section className="form-card" aria-labelledby="organiser-heading">
@@ -98,6 +98,7 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
           paid, it only reissues the code.
         </p>
       )}
+      {pool.supportsRotate && (
       <button
         type="button"
         className="btn btn-quiet"
@@ -107,6 +108,7 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
       >
         {busy ? "Rotating…" : savedCode ? "Rotate to a new code" : "Issue a new code"}
       </button>
+      )}
       {canCancel && (
         <div style={{ marginTop: 20, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
           <h3 style={{ marginTop: 0 }}>Cancel this bill</h3>

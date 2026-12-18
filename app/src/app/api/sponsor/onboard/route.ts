@@ -61,11 +61,12 @@ export async function POST(req: Request) {
     poolId?: number;
     claimCode?: string;
     signedXdr?: string;
+    contractId?: string;
   } | null;
   if (!body || typeof body.poolId !== "number" || !body.claimCode || !body.signedXdr)
     return jsonError("Send poolId, claimCode, and the beneficiary-signed transaction.", 400);
 
-  const pool = await readPool(body.poolId).catch(() => null);
+  const pool = await readPool(body.poolId, body.contractId).catch(() => null);
   if (!pool) return jsonError("No bill with this id on the contract.", 404);
   const asset = assetForPoolToken(pool.token);
   if (!asset)

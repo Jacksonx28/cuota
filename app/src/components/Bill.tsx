@@ -120,19 +120,26 @@ export function Bill({
       <p className="progress-note">
         {pool.status === "paid" ? (
           <>
-            Target reached. The beneficiary claimed the target amount
-            {excessUsdc(pool) > 0
-              ? `; the ${fmtUsdc(excessUsdc(pool))} USDC excess returns to contributors pro-rata.`
-              : "."}
+            {pool.supportsExcessRefund ? (
+              <>
+                Target reached. The beneficiary claimed the target amount
+                {excessUsdc(pool) > 0
+                  ? `; the ${fmtUsdc(excessUsdc(pool))} USDC excess returns to contributors pro-rata.`
+                  : "."}
+              </>
+            ) : (
+              <>Target reached. The beneficiary claimed the full amount collected, excess included, under this bill&apos;s original terms.</>
+            )}
           </>
         ) : pool.status === "refunded" ? (
           <>Target missed. Every contribution went back to its sender.</>
         ) : pool.raisedUsdc > pool.targetUsdc ? (
           <>
             <strong>Target passed.</strong>{" "}
-            {fmtUsdc(excessUsdc(pool))} USDC over. The beneficiary claims
-            exactly the target; the excess returns to contributors
-            pro-rata once the bill is claimed or the deadline passes.
+            {fmtUsdc(excessUsdc(pool))} USDC over.{" "}
+            {pool.supportsExcessRefund
+              ? "The beneficiary claims exactly the target; the excess returns to contributors pro-rata once the bill is claimed or the deadline passes."
+              : "On this earlier contract the beneficiary claims the full amount, excess included."}
           </>
         ) : (
           <>
@@ -153,7 +160,7 @@ export function Bill({
                   Refund rights stay with the payer
                 </span>
               )}
-              {excessUsdc(pool) > 0 && (
+              {pool.supportsExcessRefund && excessUsdc(pool) > 0 && (
                 <span className="when" style={{ display: "block" }}>
                   Excess back to payer: about{" "}
                   {fmtUsdc(expectedExcessShare(pool, c.amount))} USDC
@@ -190,7 +197,7 @@ export function Bill({
               {pool.matching.unlocked
                 ? ", match unlocked"
                 : `, match at ${fmtUsdc(pool.matching.thresholdUsdc)}`}
-              {pool.matching.unlocked && excessUsdc(pool) > 0 && (
+              {pool.supportsExcessRefund && pool.matching.unlocked && excessUsdc(pool) > 0 && (
                 <span className="when" style={{ display: "block" }}>
                   Excess back to matcher: about{" "}
                   {fmtUsdc(expectedExcessShare(pool, pool.matching.amountUsdc))}{" "}

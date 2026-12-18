@@ -11,7 +11,7 @@
  */
 
 import * as S from "@stellar/stellar-sdk";
-import { CONTRACT_ID, NETWORK_PASSPHRASE, normalizeClaimCode } from "@/lib/cuota";
+import { CONTRACT_ID, NETWORK_PASSPHRASE, isKnownContractId, normalizeClaimCode } from "@/lib/cuota";
 import {
   callerKey,
   claimCodeMatches,
@@ -35,11 +35,14 @@ export async function POST(req: Request) {
     poolId?: number;
     claimCode?: string;
     signedInnerXdr?: string;
+    contractId?: string;
   } | null;
   if (!body || typeof body.poolId !== "number" || !body.claimCode || !body.signedInnerXdr)
     return jsonError("Send poolId, claimCode, and the beneficiary-signed claim transaction.", 400);
 
-  const pool = await readPool(body.poolId).catch(() => null);
+  if (body.contractId && !isKnownContractId(body.contractId))
+    return jsonError("Refused: unknown contract.", 403);
+  const pool = await readPool(body.poolId, body.contractId).catch(() => null);
   if (!pool) return jsonError("No bill with this id on the contract.", 404);
   if (pool.claimed)
     return jsonError("This bill has already been claimed. The claim code is single-use.", 409);
@@ -80,7 +83,7 @@ export async function POST(req: Request) {
       ? Buffer.from(S.scValToNative(args[2]) as Uint8Array).toString("utf8")
       : null;
   if (
-    contractAddress !== CONTRACT_ID ||
+    contractAddress !== (body.contractId ?? CONTRACT_ID) ||
     functionName !== "claim" ||
     Number(argPoolId) !== body.poolId ||
     argBeneficiary !== pool.beneficiary ||

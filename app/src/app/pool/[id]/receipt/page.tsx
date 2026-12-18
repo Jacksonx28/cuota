@@ -10,23 +10,25 @@ import {
 
 import {
   DEMO_PAID_POOL,
-  EXPLORER_TX,
   excessUsdc,
   fetchPool,
   fmtUsdc,
-  shortAddress,
-  shortHash,
+  poolHref,
 } from "@/lib/cuota";
+import { ReceiptList } from "@/components/TxReceipts";
 import { PoolActions } from "@/components/PoolActions";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReceiptPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ c?: string }>;
 }) {
   const { id } = await params;
+  const { c } = await searchParams;
 
   if (id === "demo") {
     return (
@@ -53,7 +55,7 @@ export default async function ReceiptPage({
     );
   }
 
-  const result = await fetchPool(id);
+  const result = await fetchPool(id, c);
   if (!result.ok) {
     return (
       <div className="narrow" style={{ paddingTop: 56 }}>
@@ -79,15 +81,17 @@ export default async function ReceiptPage({
   const finished = pool.status === "paid" || pool.status === "refunded";
   return (
     <div className="wrap">
-      <BillNavigation id={id} current="receipt" />
+      <BillNavigation id={id} current="receipt" contractTag={pool.contractTag} />
       <div className="page-head">
-        <span className="eyebrow">THE RECORD / BILL #{id}</span>
+        <span className="eyebrow">THE RECORD / BILL #{id}{pool.legacy ? " / EARLIER CONTRACT" : ""}</span>
         <h1>
           {finished ? "Every share, accounted for." : "The story so far."}
         </h1>
         <p>
           {pool.status === "paid"
-            ? "Target reached. The beneficiary claimed the target amount; any excess returns to contributors pro-rata."
+            ? pool.supportsExcessRefund
+              ? "Target reached. The beneficiary claimed the target amount; any excess returns to contributors pro-rata."
+              : "Target reached. The beneficiary claimed the full amount collected under this bill's original terms."
             : pool.status === "refunded"
               ? "Target missed. Every contribution was returned to its sender. This bill is closed."
               : "This bill is still open. The final stamp lands when it is paid or refunded."}
@@ -98,7 +102,7 @@ export default async function ReceiptPage({
           <ContributionStatement pool={pool} />
           <details className="receipt-bill-details"><summary>Bill details and settlement</summary><Bill pool={pool} /></details>
 
-          {excessUsdc(pool) > 0 && (
+          {pool.supportsExcessRefund && excessUsdc(pool) > 0 && (
             <section
               className="form-card receipt-record"
               style={{ marginTop: 24 }}
@@ -140,6 +144,14 @@ export default async function ReceiptPage({
               </p>
             </section>
           )}
+          {!pool.supportsExcessRefund && excessUsdc(pool) > 0 && (
+            <p className="muted" style={{ marginTop: 24 }}>
+              This bill raised {fmtUsdc(pool.raisedUsdc)} USDC against a{" "}
+              {fmtUsdc(pool.targetUsdc)} target on an earlier contract, so
+              the beneficiary claims the full amount, excess included.
+              New bills return excess to contributors pro-rata.
+            </p>
+          )}
           {pool.events.length > 0 && (
             <section
               className="form-card receipt-record"
@@ -151,37 +163,22 @@ export default async function ReceiptPage({
                 id="events-heading"
                 style={{ fontSize: 24, marginBottom: 8 }}
               >
-                On-chain record
+                Transaction receipts
               </h2>
               <p className="muted" style={{ marginTop: 0 }}>
-                Every line below is a contract event. Tap a hash to check it on
-                Stellar Expert.
+                Creation, every contribution, and settlement, straight from
+                contract events. Tap a hash to check it on Stellar Expert.
               </p>
-              <ul className="line-items" aria-label="Contract events">
-                {pool.events.map((e, i) => (
-                  <li key={`${e.txHash}-${i}`}>
-                    <span className="who">{e.kind.replaceAll("_", " ")}</span>
-                    {e.address && (
-                      <span className="when mono">
-                        {shortAddress(e.address)}
-                      </span>
-                    )}
-                    <span className="leader" aria-hidden="true" />
-                    {e.amountUsdc !== undefined && (
-                      <span className="amt">{fmtUsdc(e.amountUsdc)} USDC</span>
-                    )}
-                    <a
-                      className="mono"
-                      href={`${EXPLORER_TX}/${e.txHash}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {shortHash(e.txHash)}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <ReceiptList events={pool.events} />
             </section>
+          )}
+          {pool.events.length === 0 && (
+            <p className="muted" style={{ marginTop: 24 }}>
+              Transaction events for this bill have aged out of the RPC
+              window (about 7 days), so hashes cannot be listed here.
+              Amounts and contributor lines above are read from contract
+              storage and remain exact.
+            </p>
           )}
           <div style={{ marginTop: 24 }}>
             <PoolActions pool={pool} />
@@ -190,7 +187,7 @@ export default async function ReceiptPage({
 
       </div>
       <p style={{ marginTop: 28 }}>
-        <Link href={`/pool/${id}`}>
+        <Link href={poolHref(pool)}>
           <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" /> Back to the
           bill
         </Link>

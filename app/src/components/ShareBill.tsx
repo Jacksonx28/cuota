@@ -16,7 +16,7 @@ import {
   faShareNodes,
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { Pool, loadClaimCode, shareText } from "@/lib/cuota";
+import { Pool, loadClaimCode, poolHref, shareText } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 
 export function ShareBill({
@@ -32,7 +32,7 @@ export function ShareBill({
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
-    const poolUrl = `${window.location.origin}/pool/${pool.id}`;
+    const poolUrl = `${window.location.origin}${poolHref(pool)}`;
     setUrl(poolUrl);
     QRCode.toDataURL(poolUrl, { width: 220, margin: 1 })
       .then(setQr)
@@ -56,10 +56,10 @@ export function ShareBill({
   // the organiser's browser, so a donor copy would be codeless anyway.
   const isOrganiser = !!signer && signer.address === pool.organizer;
   const effectiveClaimCode =
-    claimCode ?? (isOrganiser && !pool.isDemo ? loadClaimCode(pool.id) ?? undefined : undefined);
+    claimCode ?? (isOrganiser && !pool.isDemo ? loadClaimCode(pool.id, pool.contractId) ?? undefined : undefined);
   const showClaimLink = isOrganiser && !!effectiveClaimCode;
   const claimUrl = url
-    ? `${url}/claim#code=${encodeURIComponent(effectiveClaimCode ?? "")}`
+    ? `${window.location.origin}${poolHref(pool, "/claim")}#code=${encodeURIComponent(effectiveClaimCode ?? "")}`
     : "";
 
   return (

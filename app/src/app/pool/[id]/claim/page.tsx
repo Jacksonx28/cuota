@@ -11,7 +11,7 @@ import {
   faShieldHalved,
   faPlug,
 } from "@fortawesome/free-solid-svg-icons";
-import { Pool, fetchPool, fmtUsdc, shortAddress } from "@/lib/cuota";
+import { Pool, fetchPool, fmtUsdc, poolHref, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import {
   BeneficiarySetup,
@@ -49,7 +49,8 @@ export default function ClaimPage({
 
   useEffect(() => {
     if (isDemo) return;
-    fetchPool(id).then((res) => {
+    const tag = new URLSearchParams(window.location.search).get("c");
+    fetchPool(id, tag).then((res) => {
       if (res.ok) setPool(res.pool);
       else setPoolError(res.detail);
     });
@@ -114,6 +115,7 @@ export default function ClaimPage({
       id,
       code.trim(),
       checked.assetIssuer,
+      pool?.contractId,
     );
     if (!result.ok) {
       setTxState({ phase: "done", label: "", result });
@@ -162,11 +164,13 @@ export default function ClaimPage({
       phase: "pending",
       label: "Releasing the collected USDC to the beneficiary…",
     });
-    const result = await claimViaSponsor(signer, id, code.trim());
+    const result = await claimViaSponsor(signer, id, code.trim(), pool?.contractId);
     setTxState({
       phase: "done",
       label: pool
-        ? `Claimed. ${fmtUsdc(pool.targetUsdc)} USDC, the target amount, went to the beneficiary, fee sponsored.${pool.raisedUsdc > pool.targetUsdc ? " The excess returns to contributors pro-rata from the bill page." : ""}`
+        ? pool.supportsExcessRefund
+          ? `Claimed. ${fmtUsdc(pool.targetUsdc)} USDC, the target amount, went to the beneficiary, fee sponsored.${pool.raisedUsdc > pool.targetUsdc ? " The excess returns to contributors pro-rata from the bill page." : ""}`
+          : `Claimed. ${fmtUsdc(pool.raisedUsdc)} USDC, the full amount collected under this bill's original terms, went to the beneficiary, fee sponsored.`
         : "Claimed. The fee was sponsored.",
       result,
     });
@@ -175,7 +179,7 @@ export default function ClaimPage({
 
   return (
     <div className="wrap">
-      <BillNavigation id={id} current="claim" />
+      <BillNavigation id={id} current="claim" contractTag={pool?.contractTag} />
       <div className="page-head">
         <span className="eyebrow">
           THE GROUP DID THEIR PART. NOW IT’S YOURS.
@@ -366,7 +370,7 @@ export default function ClaimPage({
           </div>
 
           <p style={{ marginTop: 28 }}>
-            <Link href={`/pool/${id}`}>Back to the bill</Link>
+            <Link href={pool ? poolHref(pool) : `/pool/${id}`}>Back to the bill</Link>
           </p>
         </div>
         <aside className="claim-side">

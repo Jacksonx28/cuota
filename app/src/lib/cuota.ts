@@ -15,6 +15,63 @@ export const HORIZON_URL =
 export const CONTRACT_ID =
   process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
   "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E";
+/**
+ * Every Cuota contract generation still holding user bills. Redeploys
+ * must never orphan bills: My bills enumerates all of these, pool links
+ * carry a contract tag (?c=...), and writes route to the pool's own
+ * contract under its original terms. When the next contract ships, add
+ * the outgoing one here as legacy instead of replacing it.
+ */
+export interface KnownContract {
+  id: string;
+  /** Short tag carried in pool links, e.g. /pool/1?c=caeluoya */
+  tag: string;
+  label: string;
+  legacy: boolean;
+  supportsCover: boolean;
+  supportsCancelExit: boolean;
+  supportsRotate: boolean;
+  supportsExcessRefund: boolean;
+  supportsCctp: boolean;
+}
+
+export const KNOWN_CONTRACTS: KnownContract[] = [
+  { id: CONTRACT_ID, tag: "ccd3zv", label: "Current contract", legacy: false, supportsCover: true, supportsCancelExit: true, supportsRotate: true, supportsExcessRefund: true, supportsCctp: true },
+  { id: "CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B", tag: "caeluoya", label: "Earlier contract (before excess refunds)", legacy: true, supportsCover: true, supportsCancelExit: true, supportsRotate: true, supportsExcessRefund: false, supportsCctp: false },
+  { id: "CBN7XSNOJHNQT2JSJNCVLVEYJVZSNQ6HWHI4FNFZQWJXBRMY7F5BKCRF", tag: "cbn7xsno", label: "Earlier contract (cover-my-share era)", legacy: true, supportsCover: true, supportsCancelExit: true, supportsRotate: true, supportsExcessRefund: false, supportsCctp: false },
+  { id: "CAVUMRCNQ7NZW4UTQZG5L7QDQSFIQHSK2X6VTA43HUNH2YPCTP3HXLG3", tag: "cavumrcn", label: "Earlier contract (cancel and exit era)", legacy: true, supportsCover: false, supportsCancelExit: true, supportsRotate: true, supportsExcessRefund: false, supportsCctp: false },
+  { id: "CCU7FMRR5VNOX6Z3PA6UXBHJHH7ISHP3LIMXLBUESY2GSDMZD3UNRFLW", tag: "ccu7fmrr", label: "Earlier contract (claim-code recovery era)", legacy: true, supportsCover: false, supportsCancelExit: false, supportsRotate: true, supportsExcessRefund: false, supportsCctp: false },
+  { id: "CDWXQ67K5DTYFEZBX67Z6GQJW7YAX7TGIFFIVLSQWSWSOWU34AQLGTHE", tag: "cdwxq67k", label: "First contract", legacy: true, supportsCover: false, supportsCancelExit: false, supportsRotate: false, supportsExcessRefund: false, supportsCctp: false },
+];
+
+export function contractByTag(tag?: string | null): KnownContract | null {
+  if (!tag) return null;
+  const t = tag.toLowerCase();
+  return (
+    KNOWN_CONTRACTS.find(
+      (c) => c.tag === t || c.id.toLowerCase() === t || c.id.toLowerCase().startsWith(t),
+    ) ?? null
+  );
+}
+
+export function contractById(id?: string | null): KnownContract {
+  return KNOWN_CONTRACTS.find((c) => c.id === id) ?? KNOWN_CONTRACTS[0];
+}
+
+export function isKnownContractId(id?: string | null): boolean {
+  return KNOWN_CONTRACTS.some((c) => c.id === id);
+}
+
+/** Canonical pool link: always carries the contract tag so a future
+ *  redeploy can never point an old link at a different bill. */
+export function poolHref(
+  pool: { id: string; contractId?: string; isDemo?: boolean },
+  suffix: "" | "/claim" | "/receipt" = "",
+): string {
+  if (pool.isDemo || pool.id === "demo") return `/pool/demo${suffix}`;
+  return `/pool/${pool.id}${suffix}?c=${contractById(pool.contractId).tag}`;
+}
+
 /** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
 export const TOKEN_ID =
   process.env.NEXT_PUBLIC_TOKEN_ID ??
@@ -78,6 +135,16 @@ export interface PoolEvent {
 
 export interface Pool {
   id: string;
+  /** Contract this bill lives on; writes must route here, not current. */
+  contractId: string;
+  contractTag: string;
+  contractLabel: string;
+  legacy: boolean;
+  supportsCover: boolean;
+  supportsCancelExit: boolean;
+  supportsRotate: boolean;
+  supportsExcessRefund: boolean;
+  supportsCctp: boolean;
   title: string;
   organizer: string;
   beneficiary: string;
@@ -257,10 +324,11 @@ async function firstEventsPage(
 async function callView(
   fn: string,
   args: Parameters<InstanceType<Sdk["Contract"]>["call"]>[1][] = [],
+  contractId: string = CONTRACT_ID,
 ): Promise<unknown> {
   const S = await sdk();
   const server = new S.rpc.Server(RPC_URL);
-  const contract = new S.Contract(CONTRACT_ID);
+  const contract = new S.Contract(contractId);
   const source = new S.Account(
     "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
     "0",
@@ -279,7 +347,18 @@ async function callView(
   return S.scValToNative(sim.result.retval);
 }
 
-export async function fetchPool(id: string): Promise<PoolResult> {
+/**
+ * Read one pool. With a contract tag, read exactly that contract.
+ * Without one (links shared before tagging existed), resolve across
+ * known contracts newest-legacy first: a bare /pool/1 shared before
+ * the excess-refund redeploy means Friendsgiving on CAELUOYA, not the
+ * unrelated pool 1 later created on the current contract. Every link
+ * the site generates now carries ?c=, so bare links are only legacy.
+ */
+export async function fetchPool(
+  id: string,
+  contractTag?: string | null,
+): Promise<PoolResult> {
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId < 0) {
     return {
@@ -290,25 +369,27 @@ export async function fetchPool(id: string): Promise<PoolResult> {
   }
   try {
     const S = await sdk();
-    const server = new S.rpc.Server(RPC_URL);
-    const contract = new S.Contract(CONTRACT_ID);
-    const source = new S.Account(
-      "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
-      "0",
-    );
-    const tx = new S.TransactionBuilder(source, {
-      fee: "100",
-      networkPassphrase: NETWORK_PASSPHRASE,
-    })
-      .addOperation(
-        contract.call("get_pool", S.nativeToScVal(numericId, { type: "u64" })),
-      )
-      .setTimeout(30)
-      .build();
-    const sim = await rpcRead("get_pool simulation", () =>
-      server.simulateTransaction(tx),
-    );
-    if (S.rpc.Api.isSimulationError(sim) || !sim.result) {
+    const tagged = contractByTag(contractTag);
+    const candidates = tagged
+      ? [tagged]
+      : [
+          ...KNOWN_CONTRACTS.filter((c) => c.legacy),
+          ...KNOWN_CONTRACTS.filter((c) => !c.legacy),
+        ];
+    let found: { known: KnownContract; raw: Record<string, unknown> } | null =
+      null;
+    for (const known of candidates) {
+      const raw = await callView(
+        "get_pool",
+        [S.nativeToScVal(numericId, { type: "u64" })],
+        known.id,
+      );
+      if (raw && typeof raw === "object") {
+        found = { known, raw: raw as Record<string, unknown> };
+        break;
+      }
+    }
+    if (!found) {
       return {
         ok: false,
         reason: "not-found",
@@ -316,9 +397,12 @@ export async function fetchPool(id: string): Promise<PoolResult> {
           "The contract answered, but it has no pool with this id. Check the link you were sent.",
       };
     }
-    const raw = S.scValToNative(sim.result.retval) as Record<string, unknown>;
-    const pool = mapPool(id, raw);
-    const events = await fetchPoolEvents(numericId, pool.createdAt).catch(() => []);
+    const pool = mapPool(id, found.raw, found.known);
+    const events = await fetchPoolEvents(
+      numericId,
+      pool.createdAt,
+      pool.contractId,
+    ).catch(() => []);
     pool.events = events;
     pool.contributions = events
       .filter((e) => (e.kind === "contribute" || e.kind === "cover" || e.kind === "cctp_contribute") && e.address)
@@ -349,10 +433,14 @@ export async function fetchPool(id: string): Promise<PoolResult> {
         const S = await sdk();
         const rows = await Promise.all(
           pool.contributorAddresses!.map(async (address) => {
-            const rawAmount = await callView("get_contribution", [
-              S.nativeToScVal(numericId, { type: "u64" }),
-              S.nativeToScVal(address, { type: "address" }),
-            ]);
+            const rawAmount = await callView(
+              "get_contribution",
+              [
+                S.nativeToScVal(numericId, { type: "u64" }),
+                S.nativeToScVal(address, { type: "address" }),
+              ],
+              pool.contractId,
+            );
             const amount =
               typeof rawAmount === "bigint"
                 ? Number(rawAmount) / 10_000_000
@@ -403,30 +491,46 @@ export function refundedAddresses(events: PoolEvent[]): Set<string> {
 export async function fetchPoolEvents(
   poolId: number,
   createdAt?: number,
+  contractId: string = CONTRACT_ID,
 ): Promise<PoolEvent[]> {
   const S = await sdk();
   const server = new S.rpc.Server(RPC_URL);
   const latest = await rpcRead("getLatestLedger", () => server.getLatestLedger());
-  // Each getEvents page scans only a few thousand ledgers, so start near
-  // the pool's creation ledger (estimated from created_at, ~5.5s/ledger)
-  // instead of scanning the whole retention window.
+  // Start before the pool's creation ledger. Ledger close time is
+  // about 5s; estimating with 4.5s plus a wide buffer keeps the start
+  // safely before creation (5.5s undershot and missed older bills'
+  // creation events entirely).
   const ageLedgers = createdAt
-    ? Math.ceil((Date.now() / 1000 - createdAt) / 5.5) + 2_000
+    ? Math.ceil((Date.now() / 1000 - createdAt) / 4.5) + 5_000
     : 20_000;
-  const startLedger = clampStartLedger(latest.sequence, ageLedgers);
+  let startLedger = clampStartLedger(latest.sequence, ageLedgers);
   // Wildcard first topic: every Cuota event carries (kind, pool_id), and
   // the RPC allows at most 5 topic filters, so match on pool_id alone.
   const topics = [["*", S.nativeToScVal(poolId, { type: "u64" }).toXDR("base64")]];
+  const filters = [{ type: "contract" as const, contractIds: [contractId], topics }];
   const out: PoolEvent[] = [];
-  let cursor: string | undefined;
-  for (let page = 0; page < 60; page++) {
-    const filters = [{ type: "contract" as const, contractIds: [CONTRACT_ID], topics }];
-    const pageCursor = cursor;
-    const res = pageCursor
-      ? await rpcRead("getEvents page", () =>
-          server.getEvents({ cursor: pageCursor, filters, limit: 200 }),
-        )
-      : await firstEventsPage(server, startLedger, filters);
+  const seen = new Set<string>();
+  // Windowed scan: cursor paging from an old start ledger can stop
+  // before reaching the pool's events, so walk explicit 10k-ledger
+  // windows from start to latest and collect every match.
+  const WINDOW = 10_000;
+  for (let from = startLedger; from <= latest.sequence; from += WINDOW) {
+    const to = Math.min(from + WINDOW, latest.sequence + 1);
+    let res;
+    try {
+      res = await rpcRead("getEvents window", () =>
+        server.getEvents({ startLedger: from, endLedger: to, filters, limit: 200 }),
+      );
+    } catch (err) {
+      const floor = retentionFloorFromError(err);
+      if (floor === null || floor <= from) throw err;
+      console.warn(
+        `[cuota] startLedger ${from} before retention floor ${floor}; rescanning from floor`,
+      );
+      startLedger = floor;
+      from = floor - WINDOW;
+      continue;
+    }
     for (const ev of res.events) {
       const kind = String(S.scValToNative(ev.topic[0])) as PoolEvent["kind"];
       const value = S.scValToNative(ev.value) as unknown[];
@@ -434,7 +538,7 @@ export async function fetchPoolEvents(
       const second = Array.isArray(value) ? value[1] : undefined;
       // cover event: (payer, covered_for, covered_name, amount, total)
       const isCover = kind === "cover" && Array.isArray(value);
-      out.push({
+      const event: PoolEvent = {
         kind,
         address: typeof first === "string" ? first : undefined,
         coveredFor: isCover && typeof second === "string" ? second : undefined,
@@ -444,23 +548,32 @@ export async function fetchPoolEvents(
           ? typeof value[3] === "bigint"
             ? Number(value[3]) / 10_000_000
             : undefined
-          : typeof second === "bigint"
-            ? Number(second) / 10_000_000
-            : undefined,
+          : kind === "create"
+            ? // create: (organizer, beneficiary, target, deadline)
+              typeof value[2] === "bigint"
+              ? Number(value[2]) / 10_000_000
+              : undefined
+            : typeof second === "bigint"
+              ? Number(second) / 10_000_000
+              : undefined,
         txHash: ev.txHash,
         at: ev.ledgerClosedAt,
-      });
+      };
+      const key = `${ev.ledger}:${event.txHash}:${event.kind}:${event.address ?? ""}:${event.amountUsdc ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(event);
     }
-    // Each page scans ~10k ledgers and empty pages are normal before
-    // the pool's first event. Only a repeating cursor means the end.
-    if (!res.cursor || res.cursor === cursor) break;
-    cursor = res.cursor;
   }
   return out;
 }
 
 /** Field names follow the deployed contract Pool struct. */
-function mapPool(id: string, raw: Record<string, unknown>): Pool {
+function mapPool(
+  id: string,
+  raw: Record<string, unknown>,
+  known: KnownContract = KNOWN_CONTRACTS[0],
+): Pool {
   const num = (v: unknown) =>
     typeof v === "bigint" ? Number(v) / 10_000_000 : Number(v ?? 0);
   const contributed = num(raw.total_contributed);
@@ -484,6 +597,15 @@ function mapPool(id: string, raw: Record<string, unknown>): Pool {
   const matcher = typeof raw.matcher === "string" ? raw.matcher : undefined;
   return {
     id,
+    contractId: known.id,
+    contractTag: known.tag,
+    contractLabel: known.label,
+    legacy: known.legacy,
+    supportsCover: known.supportsCover,
+    supportsCancelExit: known.supportsCancelExit,
+    supportsRotate: known.supportsRotate,
+    supportsExcessRefund: known.supportsExcessRefund,
+    supportsCctp: known.supportsCctp,
     title: String(raw.name ?? "Untitled bill"),
     organizer: String(raw.organizer ?? ""),
     beneficiary: String(raw.beneficiary ?? ""),
@@ -674,6 +796,15 @@ export function excessRefundedAddresses(events: PoolEvent[]): Set<string> {
 
 export const DEMO_POOL: Pool = {
   id: "demo",
+  contractId: CONTRACT_ID,
+  contractTag: KNOWN_CONTRACTS[0].tag,
+  contractLabel: KNOWN_CONTRACTS[0].label,
+  legacy: false,
+  supportsCover: true,
+  supportsCancelExit: true,
+  supportsRotate: true,
+  supportsExcessRefund: true,
+  supportsCctp: true,
   title: "Mama's hospital bill, Ward 4",
   organizer: "GDEMOORGANISER7X4K2M9QWERTYUIOPASDFGHJKLZXCVBNM1234567",
   beneficiary: "GBDEMO7X4K2M9QWERTYUIOPASDFGHJKLZXCVBNM1234567890ABCDE",
@@ -715,15 +846,38 @@ export const DEMO_PAID_POOL: Pool = {
   claimed: true,
 };
 
-/** Organiser claim-code memory: this browser only, keyed by pool id. */
-export function saveClaimCode(poolId: string, code: string) {
-  try { window.localStorage.setItem(`cuota-claim-code-${poolId}`, code); } catch {}
+/** Organiser claim-code memory: this browser only, keyed by contract
+ *  and pool id (ids repeat across contract generations). */
+export function saveClaimCode(poolId: string, code: string, contractId?: string) {
+  try {
+    window.localStorage.setItem(
+      `cuota-claim-code-${contractById(contractId).tag}-${poolId}`,
+      code,
+    );
+  } catch {}
 }
-export function loadClaimCode(poolId: string): string | null {
-  try { return window.localStorage.getItem(`cuota-claim-code-${poolId}`); } catch { return null; }
+export function loadClaimCode(poolId: string, contractId?: string): string | null {
+  try {
+    return (
+      window.localStorage.getItem(
+        `cuota-claim-code-${contractById(contractId).tag}-${poolId}`,
+      ) ?? window.localStorage.getItem(`cuota-claim-code-${poolId}`)
+    );
+  } catch { return null; }
 }
 
-export interface MyBill { pool: Pool; roles: string[]; }
+export interface MyBill {
+  pool: Pool;
+  roles: string[];
+  /** This wallet's own contribution, read from contract storage. */
+  myContributionUsdc?: number;
+  /** This wallet's transaction receipts on the bill (creation,
+   *  contributions, cover, match, claim, refunds) from contract
+   *  events. Empty when events aged out of RPC retention; the card
+   *  then falls back to storage amounts, labelled as such. */
+  receipts: PoolEvent[];
+  receiptsAgedOut: boolean;
+}
 
 /** Bills a wallet touches, read from contract storage: pool_count plus
  *  get_pool per id, roles from the pool's own organiser, beneficiary,
@@ -739,40 +893,90 @@ export interface MyBill { pool: Pool; roles: string[]; }
 const MAX_MY_BILLS_SCAN = 200;
 
 export async function fetchMyBills(address: string): Promise<MyBill[]> {
-  const rawCount = await callView("pool_count");
-  const count =
-    typeof rawCount === "bigint" ? Number(rawCount) : Number(rawCount ?? 0);
-  if (!Number.isFinite(count) || count <= 0) return [];
-  const newest = count - 1;
-  const oldest = Math.max(0, count - MAX_MY_BILLS_SCAN);
-  const ids: number[] = [];
-  for (let id = newest; id >= oldest; id--) ids.push(id);
-
-  const out: MyBill[] = [];
-  const BATCH = 20;
-  for (let i = 0; i < ids.length; i += BATCH) {
-    const batch = ids.slice(i, i + BATCH);
-    const pools = await Promise.all(
-      batch.map(async (id) => {
-        const S = await sdk();
-        const raw = await callView("get_pool", [
-          S.nativeToScVal(id, { type: "u64" }),
-        ]);
-        return raw && typeof raw === "object"
-          ? mapPool(String(id), raw as Record<string, unknown>)
-          : null;
-      }),
-    );
-    for (const pool of pools) {
-      if (!pool) continue;
-      const roles: string[] = [];
-      if (pool.organizer === address) roles.push("Organiser");
-      if (pool.beneficiary === address) roles.push("Beneficiary");
-      if (pool.matching?.matcher === address) roles.push("Matcher");
-      if (pool.contributorAddresses?.includes(address))
-        roles.push("Contributor");
-      if (roles.length > 0) out.push({ pool, roles });
-    }
-  }
-  return out.slice(0, 30);
+  const S = await sdk();
+  const perContract = await Promise.all(
+    KNOWN_CONTRACTS.map(async (known) => {
+      const rawCount = await callView("pool_count", [], known.id).catch(
+        () => null,
+      );
+      const count =
+        typeof rawCount === "bigint" ? Number(rawCount) : Number(rawCount ?? 0);
+      if (!Number.isFinite(count) || count <= 0) return [] as MyBill[];
+      const newest = count - 1;
+      const oldest = Math.max(0, count - MAX_MY_BILLS_SCAN);
+      const ids: number[] = [];
+      for (let id = newest; id >= oldest; id--) ids.push(id);
+      const out: MyBill[] = [];
+      const BATCH = 20;
+      for (let i = 0; i < ids.length; i += BATCH) {
+        const batch = ids.slice(i, i + BATCH);
+        const pools = await Promise.all(
+          batch.map(async (id) => {
+            const raw = await callView(
+              "get_pool",
+              [S.nativeToScVal(id, { type: "u64" })],
+              known.id,
+            ).catch(() => null);
+            return raw && typeof raw === "object"
+              ? mapPool(String(id), raw as Record<string, unknown>, known)
+              : null;
+          }),
+        );
+        for (const pool of pools) {
+          if (!pool) continue;
+          const roles: string[] = [];
+          if (pool.organizer === address) roles.push("Organiser");
+          if (pool.beneficiary === address) roles.push("Beneficiary");
+          if (pool.matching?.matcher === address) roles.push("Matcher");
+          if (pool.contributorAddresses?.includes(address))
+            roles.push("Contributor");
+          if (roles.length > 0) out.push({ pool, roles, receipts: [], receiptsAgedOut: false });
+        }
+      }
+      return out;
+    }),
+  );
+  const seen = new Set<string>();
+  const bills = perContract
+    .flat()
+    .filter(({ pool }) => {
+      const key = `${pool.contractId}:${pool.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => (b.pool.createdAt ?? 0) - (a.pool.createdAt ?? 0))
+    .slice(0, 30);
+  // Own contribution amount per bill, from storage, so the card can
+  // show exactly what this wallet put in (e.g. 312 on Friendsgiving).
+  await Promise.all(
+    bills.map(async (bill) => {
+      const events = await fetchPoolEvents(
+        Number(bill.pool.id),
+        bill.pool.createdAt,
+        bill.pool.contractId,
+      ).catch(() => [] as PoolEvent[]);
+      bill.pool.events = events;
+      bill.receipts = events.filter((e) => e.address === address);
+      bill.receiptsAgedOut =
+        events.length === 0 &&
+        bill.pool.createdAt !== undefined &&
+        Date.now() / 1000 - bill.pool.createdAt > RPC_RETENTION_LEDGERS * 5.5;
+      const raw = await callView(
+        "get_contribution",
+        [
+          S.nativeToScVal(Number(bill.pool.id), { type: "u64" }),
+          S.nativeToScVal(address, { type: "address" }),
+        ],
+        bill.pool.contractId,
+      ).catch(() => null);
+      if (typeof raw === "bigint" && raw > 0n) {
+        bill.myContributionUsdc = Number(raw) / 10_000_000;
+        // Older contracts may not list every contributor in storage;
+        // a live contribution balance is proof enough for the role.
+        if (!bill.roles.includes("Contributor")) bill.roles.push("Contributor");
+      }
+    }),
+  );
+  return bills;
 }

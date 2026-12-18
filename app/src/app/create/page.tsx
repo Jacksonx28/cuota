@@ -11,8 +11,11 @@ import {
 import Link from "next/link";
 import {
   CIRCLE_USDC_SAC,
+  CONTRACT_ID,
+  KNOWN_CONTRACTS,
   Pool,
   TOKEN_ID,
+  poolHref,
   generateClaimCode,
   isValidAmount,
   saveClaimCode,
@@ -139,6 +142,15 @@ export default function CreatePage() {
     saveClaimCode(String(res.poolId), claimCode);
     const pool: Pool = {
       id: String(res.poolId),
+      contractId: CONTRACT_ID,
+      contractTag: KNOWN_CONTRACTS[0].tag,
+      contractLabel: KNOWN_CONTRACTS[0].label,
+      legacy: false,
+      supportsCover: true,
+      supportsCancelExit: true,
+      supportsRotate: true,
+      supportsExcessRefund: true,
+      supportsCctp: true,
       title: title.trim(),
       organizer: signer.address,
       beneficiary: beneficiary.trim(),
@@ -473,7 +485,7 @@ export default function CreatePage() {
                   Pool {created.id}. Send the pool link to everyone chipping in,
                   and the claim link to the beneficiary privately.
                 </p>
-                <Link href={`/pool/${created.id}`} className="btn btn-primary">
+                <Link href={poolHref(created)} className="btn btn-primary">
                   Open the bill
                 </Link>
               </div>
@@ -491,6 +503,15 @@ export default function CreatePage() {
               showStamp={false}
               pool={{
                 id: "preview",
+                contractId: CONTRACT_ID,
+                contractTag: KNOWN_CONTRACTS[0].tag,
+                contractLabel: KNOWN_CONTRACTS[0].label,
+                legacy: false,
+                supportsCover: true,
+                supportsCancelExit: true,
+                supportsRotate: true,
+                supportsExcessRefund: true,
+                supportsCctp: true,
                 title: title || "Something worth coming together for.",
                 beneficiary: beneficiary || "G…",
                 beneficiaryLabel: beneficiary

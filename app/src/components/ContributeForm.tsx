@@ -15,7 +15,7 @@ import {
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { ReceiptStudio } from "./ReceiptStudio";
 import type { ReceiptData } from "@/lib/receipt";
-import { Pool, coverShareText, fmtUsdc, isValidAmount, shortAddress } from "@/lib/cuota";
+import { Pool, coverShareText, fmtUsdc, isValidAmount, poolHref, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { contribute, contributeFor } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
@@ -69,7 +69,7 @@ export function ContributeForm({
     });
     sending.current = true;
     let result;
-    try { result = cover ? await contributeFor(signer, pool.id, cover.forAddress, cover.name, amount) : await contribute(signer, pool.id, amount); }
+    try { result = cover && pool.supportsCover ? await contributeFor(signer, pool.id, cover.forAddress, cover.name, amount, pool.contractId) : await contribute(signer, pool.id, amount, pool.contractId); }
     catch { result = { ok: false, error: "Contribution could not be confirmed. Check your wallet before retrying." }; }
     finally { sending.current = false; }
     setTxState({
@@ -138,7 +138,7 @@ export function ContributeForm({
       ) : closed ? (
         <p>
           This bill is {pool.status}. Contributions are closed.{" "}
-          <Link href={`/pool/${pool.id}/receipt`}>See the final receipt</Link>.
+          <Link href={poolHref(pool, "/receipt")}>See the final receipt</Link>.
         </p>
       ) : (
         <>
@@ -175,7 +175,9 @@ export function ContributeForm({
               <p className="hint" id="amount-hint">
                 {cover
                   ? `Pay part or all of ${cover.name}'s share. It counts toward the target and any matching threshold. Refunds return to you, the payer.`
-                  : "Goes to the escrow, not to the organiser. Refunded in full if the target is missed. Anyone with this link can pay a share. If the group overfunds, the beneficiary claims exactly the target and the excess returns to contributors pro-rata."}
+                  : pool.supportsExcessRefund
+                    ? "Goes to the escrow, not to the organiser. Refunded in full if the target is missed. Anyone with this link can pay a share. If the group overfunds, the beneficiary claims exactly the target and the excess returns to contributors pro-rata."
+                    : "Goes to the escrow, not to the organiser. Refunded in full if the target is missed. Anyone with this link can pay a share. This bill runs on an earlier contract: if the group overfunds, the beneficiary claims the full amount, excess included."}
               </p>
               <input
                 id="amount"
@@ -210,12 +212,12 @@ export function ContributeForm({
         </>
       )}
       {receipt && <div ref={receiptRef} tabIndex={-1} className="contribution-receipt"><h3>{receipt.demo ? "Your sample receipt" : "Your contribution is confirmed"}</h3><ReceiptStudio key={`${receipt.date}-${receipt.rows[0].amount}`} data={receipt} compact /></div>}
-      {!pool.isDemo && !closed && !cover && <AskToCover pool={pool} />}
+      {!pool.isDemo && !closed && !cover && pool.supportsCover && <AskToCover pool={pool} />}
       <p style={{ marginTop: 20, display: "flex", gap: 18, flexWrap: "wrap" }}>
-        <Link href={`/pool/${pool.id}/claim`}>
+        <Link href={poolHref(pool, "/claim")}>
           <FontAwesomeIcon icon={faKey} aria-hidden="true" /> Beneficiary claim
         </Link>
-        <Link href={`/pool/${pool.id}/receipt`}>
+        <Link href={poolHref(pool, "/receipt")}>
           <FontAwesomeIcon icon={faReceipt} aria-hidden="true" /> Final receipt
         </Link>
       </p>
@@ -253,6 +255,7 @@ function AskToCover({ pool }: { pool: Pool }) {
       coverName: name.trim().slice(0, 40),
       coverAmount: share,
     });
+    q.set("c", pool.contractTag);
     return `${window.location.origin}/pool/${pool.id}?${q.toString()}`;
   }
 

@@ -43,6 +43,7 @@ export function PoolActions({ pool }: { pool: Pool }) {
   // with the target met. Before that the bill copy explains the rule.
   const excess = excessUsdc(pool);
   const showExcess =
+    pool.supportsExcessRefund &&
     excess > 0 &&
     !pool.cancelled &&
     (pool.claimed || now > pool.deadline);
@@ -84,12 +85,11 @@ export function PoolActions({ pool }: { pool: Pool }) {
               "Prefunding the matching tranche…",
               "Matching pledge is in escrow. It unlocks when the group reaches the threshold.",
               () =>
-                fundMatch(
-                  signer as NonNullable<typeof signer>,
-                  pool.id,
+                fundMatch(signer as NonNullable<typeof signer>, pool.id,
                   matchAmount,
                   matchThreshold,
                   pool.deadline,
+                  pool.contractId,
                 ),
             );
           }}
@@ -168,6 +168,7 @@ export function PoolActions({ pool }: { pool: Pool }) {
                             signer as NonNullable<typeof signer>,
                             pool.id,
                             address,
+                            pool.contractId,
                           ),
                       )
                     }
@@ -193,7 +194,7 @@ export function PoolActions({ pool }: { pool: Pool }) {
                     run(
                       "Triggering match refund…",
                       "Matching pledge returned to the matcher.",
-                      () => refundMatch(signer as NonNullable<typeof signer>, pool.id),
+                      () => refundMatch(signer as NonNullable<typeof signer>, pool.id, pool.contractId),
                     )
                   }
                 >
@@ -238,6 +239,7 @@ export function PoolActions({ pool }: { pool: Pool }) {
                             signer as NonNullable<typeof signer>,
                             pool.id,
                             address,
+                            pool.contractId,
                           ),
                       )
                     }

@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 import * as S from "@stellar/stellar-sdk";
-import { CIRCLE_USDC_ISSUER, CIRCLE_USDC_SAC, CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL, TOKEN_ID, normalizeClaimCode } from "@/lib/cuota";
+import { CIRCLE_USDC_ISSUER, CIRCLE_USDC_SAC, CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL, TOKEN_ID, isKnownContractId, normalizeClaimCode } from "@/lib/cuota";
 
 export const rpc = new S.rpc.Server(RPC_URL);
 export const horizon = new S.Horizon.Server(HORIZON_URL);
@@ -37,8 +37,14 @@ export interface RawPool {
   claimed: boolean;
 }
 
-export async function readPool(poolId: number): Promise<RawPool | null> {
-  const contract = new S.Contract(CONTRACT_ID);
+export async function readPool(
+  poolId: number,
+  contractId?: string,
+): Promise<RawPool | null> {
+  // Legacy bills claim under their original contract; only known
+  // Cuota generations are sponsorable, never an arbitrary contract.
+  if (contractId && !isKnownContractId(contractId)) return null;
+  const contract = new S.Contract(contractId ?? CONTRACT_ID);
   const source = new S.Account(
     "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
     "0",

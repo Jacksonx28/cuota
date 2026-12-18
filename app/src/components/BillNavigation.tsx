@@ -4,10 +4,13 @@ import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 export function BillNavigation({
   id,
   current = "bill",
+  contractTag,
 }: {
   id: string;
   current?: "bill" | "claim" | "receipt";
+  contractTag?: string;
 }) {
+  const q = contractTag && id !== "demo" ? `?c=${contractTag}` : "";
   return (
     <div className="pool-topbar">
       <Link href="/my-bills">
@@ -15,19 +18,19 @@ export function BillNavigation({
       </Link>
       <nav className="pool-subnav" aria-label="Bill pages">
         <Link
-          href={`/pool/${id}`}
+          href={`/pool/${id}${q}`}
           aria-current={current === "bill" ? "page" : undefined}
         >
           Overview
         </Link>
         <Link
-          href={`/pool/${id}/claim`}
+          href={`/pool/${id}/claim${q}`}
           aria-current={current === "claim" ? "page" : undefined}
         >
           Claim
         </Link>
         <Link
-          href={`/pool/${id}/receipt`}
+          href={`/pool/${id}/receipt${q}`}
           aria-current={current === "receipt" ? "page" : undefined}
         >
           Receipt

@@ -42,11 +42,11 @@ export function WithdrawalPanel({ pool }: { pool: Pool }) {
 
   useEffect(() => {
     if (pool.isDemo || contributors.length === 0) return;
-    fetchWithdrawals(pool.id, contributors).then(setOpen).catch(() => {});
+    fetchWithdrawals(pool.id, contributors, pool.contractId).then(setOpen).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pool.id]);
 
-  if (pool.isDemo || pool.claimed || pool.cancelled) return null;
+  if (pool.isDemo || !pool.supportsCancelExit || pool.claimed || pool.cancelled) return null;
   if (!signer) return null;
   const myRequest = open[signer.address];
   const othersOpen = Object.entries(open).filter(([who]) => who !== signer.address);
@@ -80,7 +80,7 @@ export function WithdrawalPanel({ pool }: { pool: Pool }) {
                 Nobody can trap you past the delay.
               </p>
               <button type="button" className="btn btn-quiet" disabled={busy}
-                onClick={() => act("Requesting withdrawal…", () => requestWithdrawal(signer, pool.id))}
+                onClick={() => act("Requesting withdrawal…", () => requestWithdrawal(signer, pool.id, pool.contractId))}
                 style={{ width: "100%" }}>
                 Request withdrawal of {fmtUsdc(myAmount)} USDC
               </button>
@@ -95,11 +95,11 @@ export function WithdrawalPanel({ pool }: { pool: Pool }) {
               </p>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <button type="button" className="btn btn-primary" disabled={busy}
-                  onClick={() => act("Withdrawing your share…", () => withdrawShare(signer, pool.id))}>
+                  onClick={() => act("Withdrawing your share…", () => withdrawShare(signer, pool.id, pool.contractId))}>
                   Withdraw {fmtUsdc(myAmount)} USDC
                 </button>
                 <button type="button" className="btn btn-quiet" disabled={busy}
-                  onClick={() => act("Cancelling your exit request…", () => cancelWithdrawalRequest(signer, pool.id))}>
+                  onClick={() => act("Cancelling your exit request…", () => cancelWithdrawalRequest(signer, pool.id, pool.contractId))}>
                   Stay in the bill
                 </button>
               </div>
@@ -114,7 +114,7 @@ export function WithdrawalPanel({ pool }: { pool: Pool }) {
               </p>
               {myAmount > 0 && (
                 <button type="button" className="btn btn-quiet btn-sm" disabled={busy}
-                  onClick={() => act("Approving their exit…", () => approveWithdrawal(signer, pool.id, who))}>
+                  onClick={() => act("Approving their exit…", () => approveWithdrawal(signer, pool.id, who, pool.contractId))}>
                   <FontAwesomeIcon icon={faCheck} aria-hidden="true" /> Approve their exit now
                 </button>
               )}
