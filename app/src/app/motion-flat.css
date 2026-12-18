@@ -23,7 +23,7 @@
 }
 .share-receipt { filter: none !important; }
 .status-dot { box-shadow: none !important; }
-.site-nav a[aria-current="page"] { box-shadow: none; border-bottom: 3px solid var(--marigold); }
+.site-nav a[aria-current="page"] { box-shadow: none; border-bottom: none; } /* dot only, no neon underline */
 .sidebar-nav a.sidebar-link-active { border: 1.5px solid var(--blue); }
 
 /* ---- motion ---- */

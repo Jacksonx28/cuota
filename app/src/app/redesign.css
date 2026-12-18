@@ -230,6 +230,7 @@ em,
   background: var(--blue);
   bottom: 3px;
   left: 50%;
+  transform: translateX(-50%);
 }
 .header-wallet .btn {
   background: var(--text);
