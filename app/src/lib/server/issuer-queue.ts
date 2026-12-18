@@ -3,9 +3,10 @@
  *
  * Every demo top-up is a payment from the one test-USDC issuer account,
  * so parallel requests race on that account's sequence number: all of
- * them read the same sequence, one lands, the rest fail tx_bad_seq.
+ * them read the same sequence, one lands, the rest are dropped (via
+ * Horizon they hang to a 504 submission timeout, never tx_bad_seq).
  * Serialising the issuer-signed section per server instance removes
- * the race locally; the route's bad-sequence retry with backoff covers
+ * the race locally; the route's RPC poll-and-retry with backoff covers
  * collisions across instances, which this queue cannot see.
  */
 
