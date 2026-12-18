@@ -16,8 +16,16 @@ import {
   rateLimited,
   testAsset,
 } from "@/lib/server/stellar";
+import {
+  badSeqBackoffMs,
+  isBadSequenceError,
+  withIssuerQueue,
+} from "@/lib/server/issuer-queue";
 
 export const dynamic = "force-dynamic";
+// Queued top-ups each wait on a ledger close; give a crowd of judges
+// room to drain through the issuer queue instead of timing out.
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   if (!isJsonRequest(req)) return jsonError("Send JSON.", 415);
@@ -59,27 +67,59 @@ export async function POST(req: Request) {
       address,
     });
   }
-  const balance = Number(line.balance);
-  if (balance >= 500) {
+  if (Number(line.balance) >= 500) {
     return Response.json({ ok: true, address, balance: line.balance, toppedUp: false });
   }
-  // Top up to exactly 500, never a flat 500 on top of an existing balance.
-  const amount = (500 - balance).toFixed(7);
-  try {
-    const issuerAccount = await horizon.loadAccount(issuer.publicKey());
-    const tx = new S.TransactionBuilder(issuerAccount, {
-      fee: "10000",
-      networkPassphrase: NETWORK_PASSPHRASE,
-    })
-      .addOperation(
-        S.Operation.payment({ destination: address, asset, amount }),
-      )
-      .setTimeout(180)
-      .build();
-    tx.sign(issuer);
-    const res = await horizon.submitTransaction(tx);
-    return Response.json({ ok: true, address, txHash: res.hash, toppedUp: true });
-  } catch {
+
+  // The top-up is signed by the one issuer account, so parallel demo
+  // wallets race on its sequence number. Queue per instance, re-check
+  // the destination balance inside the queue (a double tap must not
+  // top up twice), and retry bad-sequence with backoff for collisions
+  // across instances the queue cannot see.
+  return withIssuerQueue(async () => {
+    const fresh = await horizon.loadAccount(address).catch(() => null);
+    const freshLine = fresh?.balances.find(
+      (b) => "asset_code" in b && b.asset_code === "USDC" && b.asset_issuer === asset.issuer,
+    );
+    if (!freshLine) {
+      return Response.json({
+        ok: true,
+        needsTrustline: true,
+        assetIssuer: asset.issuer,
+        address,
+      });
+    }
+    const balance = Number(freshLine.balance);
+    if (balance >= 500) {
+      return Response.json({ ok: true, address, balance: freshLine.balance, toppedUp: false });
+    }
+    // Top up to exactly 500, never a flat 500 on top of an existing balance.
+    const amount = (500 - balance).toFixed(7);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        const issuerAccount = await horizon.loadAccount(issuer.publicKey());
+        const tx = new S.TransactionBuilder(issuerAccount, {
+          fee: "10000",
+          networkPassphrase: NETWORK_PASSPHRASE,
+        })
+          .addOperation(
+            S.Operation.payment({ destination: address, asset, amount }),
+          )
+          .setTimeout(180)
+          .build();
+        tx.sign(issuer);
+        const res = await horizon.submitTransaction(tx);
+        return Response.json({ ok: true, address, txHash: res.hash, toppedUp: true });
+      } catch (err) {
+        if (isBadSequenceError(err) && attempt < 5) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, badSeqBackoffMs(attempt)),
+          );
+          continue;
+        }
+        return jsonError("Demo funding failed on-chain. Try again shortly.", 502);
+      }
+    }
     return jsonError("Demo funding failed on-chain. Try again shortly.", 502);
-  }
+  });
 }
