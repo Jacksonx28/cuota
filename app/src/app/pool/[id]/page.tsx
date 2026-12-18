@@ -85,16 +85,22 @@ export default async function PoolPage({
       <div className="wrap">
         <BillNavigation id={id} />
         <div className="pool-layout">
-          <div>
-            <div className="bill-context">
-              <span className="eyebrow">ONE BILL. EVERY SHARE COUNTS.</span>
-              <Countdown deadline={DEMO_POOL.deadline} />
+          <div className="pool-col">
+            <div className="pool-item-bill">
+              <div className="bill-context">
+                <span className="eyebrow">ONE BILL. EVERY SHARE COUNTS.</span>
+                <Countdown deadline={DEMO_POOL.deadline} />
+              </div>
+              <Bill pool={DEMO_POOL} />
             </div>
-            <Bill pool={DEMO_POOL} />
+            <div className="pool-item pool-item-share">
+              <ShareBill pool={DEMO_POOL} />
+            </div>
           </div>
-          <div className="pool-side">
-            <ContributeForm pool={DEMO_POOL} />
-            <ShareBill pool={DEMO_POOL} />
+          <div className="pool-col pool-side">
+            <div className="pool-item pool-item-action">
+              <ContributeForm pool={DEMO_POOL} />
+            </div>
           </div>
         </div>
       </div>
@@ -161,25 +167,45 @@ export default async function PoolPage({
         </p>
       )}
       <div className="pool-layout">
-        <div>
-          <div className="bill-context">
-            <span className="eyebrow">BILL #{pool.id} / STELLAR TESTNET{pool.legacy ? " / EARLIER CONTRACT" : ""}</span>
-            <Countdown deadline={pool.deadline} />
+        <div className="pool-col">
+          <div className="pool-item-bill">
+            <div className="bill-context">
+              <span className="eyebrow">BILL #{pool.id} / STELLAR TESTNET{pool.legacy ? " / EARLIER CONTRACT" : ""}</span>
+              <Countdown deadline={pool.deadline} />
+            </div>
+            <Bill pool={pool} />
           </div>
-          <Bill pool={pool} />
-        </div>
-        <div className="pool-side">
-          {contributionsOpen(pool) ? (
-            <ContributeForm pool={pool} cover={pool.supportsCover ? cover : undefined} />
-          ) : (
-            <SettlementPanel pool={pool} />
+          {contributionsOpen(pool) && (
+            <div className="pool-item pool-item-share">
+              <ShareBill pool={pool} />
+            </div>
           )}
-          <PoolActions pool={pool} />
-          <OrganizerPanel pool={pool} />
-          <WithdrawalPanel pool={pool} />
-          <MyReceipts pool={pool} />
-          {pool.supportsCctp && contributionsOpen(pool) && <CctpPanel pool={pool} />}
-          {contributionsOpen(pool) && <ShareBill pool={pool} />}
+          <div className="pool-item pool-item-actions">
+            <PoolActions pool={pool} />
+          </div>
+          <div className="pool-item pool-item-organiser">
+            <OrganizerPanel pool={pool} />
+          </div>
+          <div className="pool-item pool-item-receipts">
+            <MyReceipts pool={pool} />
+          </div>
+        </div>
+        <div className="pool-col pool-side">
+          <div className="pool-item pool-item-action">
+            {contributionsOpen(pool) ? (
+              <ContributeForm pool={pool} cover={pool.supportsCover ? cover : undefined} />
+            ) : (
+              <SettlementPanel pool={pool} />
+            )}
+          </div>
+          {pool.supportsCctp && contributionsOpen(pool) && (
+            <div className="pool-item pool-item-cctp">
+              <CctpPanel pool={pool} />
+            </div>
+          )}
+          <div className="pool-item pool-item-withdrawal">
+            <WithdrawalPanel pool={pool} />
+          </div>
         </div>
       </div>
     </div>
