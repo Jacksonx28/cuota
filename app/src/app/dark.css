@@ -244,3 +244,62 @@
 [data-theme="dark"] .how-chapters .step:last-child { background: #22331a; }
 [data-theme="dark"] .chapter-number { color: #7e8cb3; }
 [data-theme="dark"] .step-icon { color: #9db8ff; }
+
+/* dark visibility audit (2026-12-18): light surfaces that kept pale
+   backgrounds under near-white dark text, and blue sections whose
+   background lightened with --blue under white text. */
+
+/* outcomes: "One of two endings" card */
+[data-theme="dark"] .outcomes-section { background: var(--surface); border: 1px solid var(--line); color: var(--text); }
+[data-theme="dark"] .outcomes-section h2,
+[data-theme="dark"] .outcome-options h3 { color: var(--text); }
+[data-theme="dark"] .outcomes-section > div > p,
+[data-theme="dark"] .outcome-options p { color: var(--text-muted); }
+[data-theme="dark"] .outcome-options a { color: #9db8ff; }
+[data-theme="dark"] .outcome-options a:hover { color: #c6d4ff; }
+[data-theme="dark"] .outcome-icon { background: var(--surface-warm); border-color: var(--line-strong); color: #d8f2a8; }
+
+/* blue sections: keep a deep blue ground so white text stays AA */
+[data-theme="dark"] .closing-cta,
+[data-theme="dark"] .claim-side,
+[data-theme="dark"] .refusal,
+[data-theme="dark"] .feature-blue,
+[data-theme="dark"] .flow-contract,
+[data-theme="dark"] .outcome-bubble,
+[data-theme="dark"] .skip-link,
+[data-theme="dark"] .match-visual > b,
+[data-theme="dark"] .bill-filters button[aria-pressed="true"] {
+  background: #2449c8;
+  border-color: #2449c8;
+  color: #fff;
+}
+[data-theme="dark"] .closing-cta .eyebrow,
+[data-theme="dark"] .claim-side .eyebrow { color: #d5dfff; }
+[data-theme="dark"] .closing-cta p,
+[data-theme="dark"] .claim-side p { color: #dbe4ff; }
+[data-theme="dark"] .closing-cta a { color: #e3eaff; }
+[data-theme="dark"] .feature-blue p,
+[data-theme="dark"] .refusal p { color: #dbe4ff; }
+[data-theme="dark"] .film-fallback b { color: #9db8ff; }
+
+/* remaining pale surfaces */
+[data-theme="dark"] .preview-card { background: #101c3d; border-color: var(--line); color: var(--text); }
+[data-theme="dark"] .advanced-demo > summary { background: var(--surface); border-color: var(--line); color: var(--text); }
+[data-theme="dark"] .receipt-note { background: var(--surface); border: 1px solid var(--line); color: var(--text); }
+[data-theme="dark"] .receipt-note .receipt-seal { outline-color: var(--surface-warm); border-color: var(--line-strong); color: #9db8ff; }
+[data-theme="dark"] .story-meter { background: #2a3a68; }
+[data-theme="dark"] .feature-lime { background: #22331a; border-color: #3d5727; }
+
+/* hardcoded muted greys that fall below AA on dark surfaces */
+[data-theme="dark"] .flow2-node small,
+[data-theme="dark"] .flow2-note { color: var(--text-muted); }
+[data-theme="dark"] .flow2-tag { background: var(--surface-warm); color: var(--text-muted); }
+[data-theme="dark"] .flow2-tag.is-on { background: #a9d966; color: #263453; }
+[data-theme="dark"] .receipt-table-head,
+[data-theme="dark"] .share-receipt footer p,
+[data-theme="dark"] .share-receipt footer small { color: var(--text-muted); }
+[data-theme="dark"] .receipt-line { border-bottom-color: var(--line); }
+[data-theme="dark"] .closing-cta a:not(.btn) { color: #e3eaff; }
+[data-theme="dark"] .closing-cta .btn-lime,
+[data-theme="dark"] .closing-cta .btn-lime:hover { color: #182349; }
+[data-theme="dark"] .feature-blue .eyebrow { color: #d5dfff; }
