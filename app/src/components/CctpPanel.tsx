@@ -15,6 +15,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faArrowUpRightFromSquare,
   faBridgeCircleCheck,
   faCheck,
   faCopy,
@@ -29,9 +30,107 @@ import {
 } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 
+/** Base Sepolia CCTP V2 contracts. The burn is two calls there:
+ *  approve on the USDC token, then depositForBurnWithHook on
+ *  TokenMessengerV2. Base USDC has 6 decimals (Stellar USDC has 7),
+ *  so 1 USDC is 1000000 in both amount fields below. */
+const BASE_SEPOLIA_USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+const BASE_SEPOLIA_TOKEN_MESSENGER_V2 =
+  "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA";
+const BASESCAN_WRITE = (address: string) =>
+  `https://sepolia.basescan.org/address/${address}#writeContract`;
+
+/** "1.5" USDC -> "1500000" (6-decimal units), or null if not a
+ *  positive amount with at most 6 decimal places. */
+function usdcToBaseUnits(value: string): string | null {
+  const match = /^(\d+)(?:\.(\d{1,6}))?$/.exec(value.trim());
+  if (!match) return null;
+  const units =
+    BigInt(match[1]) * 1_000_000n +
+    BigInt((match[2] ?? "").padEnd(6, "0") || "0");
+  return units > 0n ? units.toString() : null;
+}
+
+type BurnRow = { label: string; value: string; note?: string };
+
+function BurnTable({
+  rows,
+  copied,
+  onCopy,
+}: {
+  rows: BurnRow[];
+  copied: string | null;
+  onCopy: (label: string, text: string) => void;
+}) {
+  return (
+    <div
+      style={{
+        border: "1.5px solid var(--line-strong)",
+        borderRadius: "var(--radius-sm)",
+        overflow: "hidden",
+        marginBottom: 16,
+      }}
+    >
+      {rows.map((row, i) => (
+        <div
+          key={row.label}
+          style={{
+            padding: "10px 12px",
+            borderTop: i === 0 ? undefined : "1px solid var(--line-strong)",
+            background: "var(--bg)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+            }}
+          >
+            <code style={{ fontWeight: 700, fontSize: 14.5, overflowWrap: "anywhere" }}>
+              {i + 1}. {row.label}
+            </code>
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              style={{ flex: "none", minHeight: 40, padding: "6px 12px" }}
+              aria-label={`Copy ${row.label}`}
+              onClick={() => onCopy(row.label, row.value)}
+            >
+              <FontAwesomeIcon
+                icon={copied === row.label ? faCheck : faCopy}
+                aria-hidden="true"
+              />
+              {copied === row.label ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <code
+            style={{
+              display: "block",
+              marginTop: 4,
+              fontSize: 13.5,
+              overflowWrap: "anywhere",
+              wordBreak: "break-all",
+            }}
+          >
+            {row.value}
+          </code>
+          {row.note && (
+            <p className="hint" style={{ margin: "4px 0 0", fontSize: 13.5 }}>
+              {row.note}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function CctpPanel({ pool }: { pool: Pool }) {
   const { signer } = useWallet();
   const [contributor, setContributor] = useState("");
+  const [amount, setAmount] = useState("1");
   const [copied, setCopied] = useState<string | null>(null);
   const [domain, setDomain] = useState<5 | 6>(6);
   const [burnHash, setBurnHash] = useState("");
@@ -90,6 +189,76 @@ export function CctpPanel({ pool }: { pool: Pool }) {
     }
   }
 
+  const amountUnits = usdcToBaseUnits(amount);
+  const forwarderBytes32 = `0x${CCTP_FORWARDER_RAW_HEX}`;
+  const approveRows: BurnRow[] = [
+    {
+      label: "spender",
+      value: BASE_SEPOLIA_TOKEN_MESSENGER_V2,
+      note: "TokenMessengerV2 on Base Sepolia. Approve lets it pull the USDC you burn.",
+    },
+    {
+      label: "amount",
+      value: amountUnits ?? "Enter a valid amount above",
+      note: "6-decimal units: 1 USDC = 1000000. Same value in both calls.",
+    },
+  ];
+  const burnRows: BurnRow[] = [
+    {
+      label: "amount (uint256)",
+      value: amountUnits ?? "Enter a valid amount above",
+      note: "6-decimal units: 1 USDC = 1000000. Not Stellar 7-decimal units, do not add a zero.",
+    },
+    {
+      label: "destinationDomain (uint32)",
+      value: "27",
+      note: "27 is Stellar testnet.",
+    },
+    {
+      label: "mintRecipient (bytes32)",
+      value: forwarderBytes32,
+      note: "The CCTP forwarder raw id. Wrong value strands the funds permanently.",
+    },
+    {
+      label: "burnToken (address)",
+      value: BASE_SEPOLIA_USDC,
+      note: "USDC token on Base Sepolia, the same contract you approved on.",
+    },
+    {
+      label: "destinationCaller (bytes32)",
+      value: forwarderBytes32,
+      note: "Same forwarder raw id as mintRecipient. Wrong value strands the funds permanently.",
+    },
+    {
+      label: "maxFee (uint256)",
+      value: "0",
+      note: "Standard finality is free, so no fee is authorised.",
+    },
+    {
+      label: "minFinalityThreshold (uint32)",
+      value: "2000",
+      note: "2000 is standard finality. Base attestation can take 15 to 19 minutes.",
+    },
+    {
+      label: "hookData (bytes)",
+      value: `0x${hookHex}`,
+      note: `Names this bill, your credited address, and adapter ${CCTP_ADAPTER_ID}.`,
+    },
+  ];
+  const copyAllText = [
+    `Cuota CCTP burn, Base Sepolia, bill ${pool.id}`,
+    ``,
+    `Step 1: approve on USDC token ${BASE_SEPOLIA_USDC}`,
+    `Write contract: ${BASESCAN_WRITE(BASE_SEPOLIA_USDC)}`,
+    ...approveRows.map((r, i) => `${i + 1}. ${r.label} = ${r.value}`),
+    ``,
+    `Step 2: depositForBurnWithHook on TokenMessengerV2 ${BASE_SEPOLIA_TOKEN_MESSENGER_V2}`,
+    `Write contract: ${BASESCAN_WRITE(BASE_SEPOLIA_TOKEN_MESSENGER_V2)}`,
+    ...burnRows.map((r, i) => `${i + 1}. ${r.label} = ${r.value}`),
+    ``,
+    `Warning: mintRecipient and destinationCaller must both be the forwarder raw id above. Either one wrong strands the funds permanently.`,
+  ].join("\n");
+
   return (
     <section className="form-card" aria-labelledby="cctp-heading">
       <h2 className="serif" id="cctp-heading" style={{ fontSize: 26, marginBottom: 8 }}>
@@ -132,27 +301,89 @@ export function CctpPanel({ pool }: { pool: Pool }) {
           </div>
           {whoValid ? (
             <>
-              <p className="hint">
-                Burn USDC on Base Sepolia or Solana devnet with{" "}
-                <code>depositForBurnWithHook</code>: destinationDomain{" "}
-                <strong>27</strong>, mintRecipient and destinationCaller
-                both the forwarder raw id below (either one wrong strands
-                the funds permanently), and this hook data.
+              <div className="field">
+                <label htmlFor="cctp-amount">Amount to burn (USDC)</label>
+                <input
+                  id="cctp-amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="1"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={amountUnits === null}
+                />
+                <p className="hint">
+                  {amountUnits
+                    ? `Base USDC has 6 decimals, so this is ${amountUnits} in both amount fields below.`
+                    : "Enter a positive amount with at most 6 decimal places, for example 1 or 1.5."}
+                </p>
+              </div>
+              <p className="hint" role="note">
+                <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />{" "}
+                The table below is the complete Base Sepolia burn, in
+                argument order. <code>mintRecipient</code> and{" "}
+                <code>destinationCaller</code> must both be the forwarder
+                raw id: either one wrong strands the funds permanently.
+                Copy each value exactly, do not retype it.
               </p>
-              <div className="share-actions">
-                <button type="button" className="btn btn-quiet btn-sm" onClick={() => copy("hook", `0x${hookHex}`)}>
-                  <FontAwesomeIcon icon={copied === "hook" ? faCheck : faCopy} aria-hidden="true" />
-                  {copied === "hook" ? "Hook data copied" : "Copy hook data"}
-                </button>
-                <button type="button" className="btn btn-quiet btn-sm" onClick={() => copy("fwd", `0x${CCTP_FORWARDER_RAW_HEX}`)}>
-                  <FontAwesomeIcon icon={copied === "fwd" ? faCheck : faCopy} aria-hidden="true" />
-                  {copied === "fwd" ? "Forwarder id copied" : "Copy forwarder raw id"}
+              <h3 style={{ fontSize: 17, margin: "18px 0 6px" }}>
+                Step 1: approve on the USDC token
+              </h3>
+              <p className="hint" style={{ overflowWrap: "anywhere" }}>
+                Contract <code>{BASE_SEPOLIA_USDC}</code>.{" "}
+                <a
+                  href={BASESCAN_WRITE(BASE_SEPOLIA_USDC)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open Basescan write contract{" "}
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+                </a>
+                , connect your Base Sepolia wallet, and call{" "}
+                <code>approve</code> with:
+              </p>
+              <BurnTable rows={approveRows} copied={copied} onCopy={copy} />
+              <h3 style={{ fontSize: 17, margin: "18px 0 6px" }}>
+                Step 2: depositForBurnWithHook on TokenMessengerV2
+              </h3>
+              <p className="hint" style={{ overflowWrap: "anywhere" }}>
+                Contract <code>{BASE_SEPOLIA_TOKEN_MESSENGER_V2}</code>.{" "}
+                <a
+                  href={BASESCAN_WRITE(BASE_SEPOLIA_TOKEN_MESSENGER_V2)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open Basescan write contract{" "}
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+                </a>
+                , wait for the approve to confirm, then call{" "}
+                <code>depositForBurnWithHook</code> with these arguments
+                in this order:
+              </p>
+              <BurnTable rows={burnRows} copied={copied} onCopy={copy} />
+              <div className="share-actions" style={{ marginBottom: 16 }}>
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  disabled={!amountUnits}
+                  onClick={() => copy("all", copyAllText)}
+                >
+                  <FontAwesomeIcon icon={copied === "all" ? faCheck : faCopy} aria-hidden="true" />
+                  {copied === "all" ? "All burn parameters copied" : "Copy all burn parameters"}
                 </button>
                 <button type="button" className="btn btn-quiet btn-sm" onClick={() => copy("adapter", CCTP_ADAPTER_ID)}>
                   <FontAwesomeIcon icon={copied === "adapter" ? faCheck : faCopy} aria-hidden="true" />
                   {copied === "adapter" ? "Adapter copied" : "Copy adapter address"}
                 </button>
               </div>
+              <p className="hint">
+                Burning from Solana devnet instead? destinationDomain,
+                mintRecipient, destinationCaller and hookData above are
+                the same; only the source-chain call differs. Pick Solana
+                devnet below when you relay.
+              </p>
               <p className="hint">
                 Need testnet USDC?{" "}
                 <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">

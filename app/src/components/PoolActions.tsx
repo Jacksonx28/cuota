@@ -5,6 +5,10 @@
  * - Anyone can prefund a conditional matching tranche (once per pool).
  * - After a missed deadline, anyone can trigger each contributor refund
  *   and the match refund; funds only ever go back to their senders.
+ * - Once an overfunded bill's total is final, anyone can trigger each
+ *   source's pro-rata excess refund. Shares and done state come from
+ *   contract storage when fetchPool read them, with the local estimate
+ *   and excess_refund events as fallback.
  */
 
 import { useState } from "react";
@@ -46,7 +50,9 @@ export function PoolActions({ pool }: { pool: Pool }) {
   const showRefunds = missed && (contributors.length > 0 || pool.matching);
   // Excess opens once the total is final: claimed, or deadline passed
   // with the target met. Before that the bill copy explains the rule.
-  const excess = excessUsdc(pool);
+  // The storage excess_total wins when fetchPool read it; legacy pools
+  // and failed reads fall back to raised minus target.
+  const excess = pool.excessTotalUsdc ?? excessUsdc(pool);
   const showExcess =
     pool.supportsExcessRefund &&
     excess > 0 &&
@@ -224,8 +230,11 @@ export function PoolActions({ pool }: { pool: Pool }) {
             refund triggered sweeps any rounding remainder.
           </p>
           <ul className="line-items" aria-label="Excess refunds">
-            {sources.map(({ address, expectedUsdc }) => {
-              const done = excessDone.has(address);
+            {sources.map(({ address, expectedUsdc, claimed }) => {
+              // Storage claimed state wins; excess_refund events are
+              // only the fallback when the storage read is absent
+              // (they age out of RPC retention, storage does not).
+              const done = claimed ?? excessDone.has(address);
               return (
                 <li key={address}>
                   <span className="who mono">{shortAddress(address)}</span>

@@ -211,6 +211,22 @@ export interface Pool {
   settlementTx?: string;
   /** Excess already returned pro-rata (base-unit exact from contract). */
   excessRefundedUsdc?: number;
+  /** Excess total from contract storage (excess_total view). Only set
+   *  on excess-supporting contracts once the total is final; absent
+   *  means fall back to raised minus target. */
+  excessTotalUsdc?: number;
+  /** Per-source still-payable excess share from contract storage
+   *  (get_excess_share view), keyed by source address. The contract
+   *  returns 0 once a source has claimed, so a claimed row's returned
+   *  amount still comes from the local estimate. Absent on legacy
+   *  contracts and when the storage read failed. */
+  excessShareUsdc?: Record<string, number>;
+  /** Per-source excess done state from contract storage
+   *  (excess_claimed view), keyed by source address. Unlike
+   *  excess_refund events this survives the RPC retention window.
+   *  Absent on legacy contracts and when the storage read failed;
+   *  callers then fall back to event inference. */
+  excessClaimed?: Record<string, boolean>;
   /** Unix seconds, from chain. Used to window event scans. */
   createdAt?: number;
   isDemo?: boolean;
@@ -485,6 +501,63 @@ export async function fetchPool(
         if (live.length > 0) pool.contributions = live;
       } catch (err) {
         console.warn("[cuota] contributor fallback read failed:", err);
+      }
+    }
+    // Excess shares and done state from contract storage, so the
+    // excess UI does not depend on excess_refund events that age out
+    // of RPC retention. Only on contracts with the excess views, and
+    // only once the total is final (claimed, or deadline passed with
+    // the target met), which is when PoolActions shows the refunds.
+    // Legacy pools never get these fields and keep event inference.
+    // A failed read leaves the fields absent rather than failing the
+    // whole pool load; the UI then falls back to estimate plus events.
+    if (
+      pool.supportsExcessRefund &&
+      !pool.cancelled &&
+      excessUsdc(pool) > 0 &&
+      (pool.claimed || Date.now() / 1000 > pool.deadline)
+    ) {
+      try {
+        const S = await sdk();
+        const poolArg = S.nativeToScVal(numericId, { type: "u64" });
+        const [rawTotal, rows] = await Promise.all([
+          callView("excess_total", [poolArg], pool.contractId).catch(
+            () => null,
+          ),
+          Promise.all(
+            excessSources(pool).map(async ({ address }) => {
+              const whoArg = S.nativeToScVal(address, { type: "address" });
+              const [rawShare, rawClaimed] = await Promise.all([
+                callView(
+                  "get_excess_share",
+                  [poolArg, whoArg],
+                  pool.contractId,
+                ).catch(() => null),
+                callView(
+                  "excess_claimed",
+                  [poolArg, whoArg],
+                  pool.contractId,
+                ).catch(() => null),
+              ]);
+              return { address, rawShare, rawClaimed };
+            }),
+          ),
+        ]);
+        if (typeof rawTotal === "bigint")
+          pool.excessTotalUsdc = Number(rawTotal) / 10_000_000;
+        const shareUsdc: Record<string, number> = {};
+        const claimed: Record<string, boolean> = {};
+        for (const row of rows) {
+          if (typeof row.rawShare === "bigint")
+            shareUsdc[row.address] = Number(row.rawShare) / 10_000_000;
+          if (typeof row.rawClaimed === "boolean")
+            claimed[row.address] = row.rawClaimed;
+        }
+        if (Object.keys(shareUsdc).length > 0)
+          pool.excessShareUsdc = shareUsdc;
+        if (Object.keys(claimed).length > 0) pool.excessClaimed = claimed;
+      } catch (err) {
+        console.warn("[cuota] excess storage read failed:", err);
       }
     }
     const claim = events.find((e) => e.kind === "claim");
@@ -828,12 +901,28 @@ export function expectedExcessShare(pool: Pool, fundedUsdc: number): number {
   return (excess * fundedUsdc) / pool.raisedUsdc;
 }
 
+export interface ExcessSource {
+  address: string;
+  fundedUsdc: number;
+  /** Amount to display: the exact still-payable share from contract
+   *  storage when that read is present and the source has not claimed
+   *  yet, otherwise the local pro-rata estimate. The estimate also
+   *  covers claimed rows, whose storage share reads 0 because nothing
+   *  is still payable, not because nothing was returned. */
+  expectedUsdc: number;
+  /** Done state from contract storage when present; undefined means
+   *  the caller falls back to excess_refund event inference. */
+  claimed?: boolean;
+  /** True when expectedUsdc is the storage share, not the estimate. */
+  shareFromStorage: boolean;
+}
+
 /** Funding sources for excess refunds: contributors aggregated by
  *  payer address (cover money follows the payer), plus an unlocked
- *  matcher combined into their line if they also contributed. */
-export function excessSources(
-  pool: Pool,
-): { address: string; fundedUsdc: number; expectedUsdc: number }[] {
+ *  matcher combined into their line if they also contributed.
+ *  Storage share and claimed state attached by fetchPool win over
+ *  the local estimate and event inference when present. */
+export function excessSources(pool: Pool): ExcessSource[] {
   const byAddress = new Map<string, number>();
   for (const c of pool.contributions) {
     byAddress.set(c.address, (byAddress.get(c.address) ?? 0) + c.amount);
@@ -846,11 +935,23 @@ export function excessSources(
   }
   return [...byAddress.entries()]
     .filter(([, funded]) => funded > 0)
-    .map(([address, fundedUsdc]) => ({
-      address,
-      fundedUsdc,
-      expectedUsdc: expectedExcessShare(pool, fundedUsdc),
-    }));
+    .map(([address, fundedUsdc]) => {
+      const claimed = pool.excessClaimed?.[address];
+      const storageShare = pool.excessShareUsdc?.[address];
+      // Pair the two views: only trust the storage share when the
+      // claimed read also landed and says not claimed. A lone share
+      // of 0 could mean already claimed with the claimed read lost.
+      const shareFromStorage = claimed === false && storageShare !== undefined;
+      return {
+        address,
+        fundedUsdc,
+        expectedUsdc: shareFromStorage
+          ? (storageShare as number)
+          : expectedExcessShare(pool, fundedUsdc),
+        claimed,
+        shareFromStorage,
+      };
+    });
 }
 
 export function excessRefundedAddresses(events: PoolEvent[]): Set<string> {

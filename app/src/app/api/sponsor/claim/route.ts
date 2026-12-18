@@ -18,7 +18,7 @@ import {
   horizon,
   isJsonRequest,
   jsonError,
-  rateLimited,
+  rateLimitedDurable,
   readPool,
   rpc,
   sponsorKeypair,
@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   if (!isJsonRequest(req)) return jsonError("Send JSON.", 415);
-  if (rateLimited(callerKey(req, "claim"), 10))
+  if (await rateLimitedDurable(callerKey(req, "claim"), 10))
     return jsonError("Too many claim attempts. Wait a minute and try again.", 429);
   const sponsor = sponsorKeypair();
   if (!sponsor)

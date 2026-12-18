@@ -30,7 +30,7 @@ import {
   receiptShareText,
   shortAddress,
 } from "@/lib/cuota";
-import { receiptPng, shareableReceipt } from "@/lib/receipt";
+import { formatReceiptDateTime, receiptPng, shareableReceipt } from "@/lib/receipt";
 import { useWallet } from "@/lib/wallet";
 
 export function SettlementPanel({ pool }: { pool: Pool }) {
@@ -88,13 +88,19 @@ export function SettlementPanel({ pool }: { pool: Pool }) {
                 ? "Cancelled, refunds open"
                 : "Target missed, refunds open",
         demo: false,
-        date: new Date().toLocaleString("en-GB", { timeZone: "UTC" }) + " UTC",
+        dates: [
+          ...(pool.createdAt ? [{ label: "Pool created", value: formatReceiptDateTime(pool.createdAt) }] : []),
+          ...(pool.deadline > 0 ? [{ label: "Closed", value: formatReceiptDateTime(pool.deadline) }] : []),
+          ...pool.events.filter((e) => e.kind === "claim").map((e) => ({ label: "Claimed by beneficiary", value: formatReceiptDateTime(e.at) })),
+        ],
+        generatedAt: formatReceiptDateTime(new Date()),
         rows: pool.contributions.map((c) => ({
           name: c.coveredName
             ? `${c.coveredName}'s share, covered by ${shortAddress(c.address)}`
             : c.label || shortAddress(c.address),
           amount: c.amount,
           txHash: c.txHash,
+          at: c.txHash ? formatReceiptDateTime(pool.events.find((e) => e.txHash === c.txHash)?.at ?? "") || undefined : undefined,
         })),
       };
       const blob = await receiptPng(shareableReceipt(data, data.rows.map(() => ({ name: false, amount: false }))));

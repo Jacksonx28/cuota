@@ -1,0 +1,141 @@
+{
+  "network": "testnet",
+  "feature": "crowd-pool8",
+  "startedAt": "2026-12-18T15:05:36.668Z",
+  "contract": "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E",
+  "pool": 8,
+  "rows": [
+    {
+      "wallet": "GBWRJZ6KKUTYW6HIB7YQ4GT5SQBSDIYP54Z27GSNIVXOIERF2MPMBJ75",
+      "amount": "13",
+      "tx": "efb25285651e5c3f04566b717850b51c80478192b421c861cd0701d4167a8521",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GCV2RYKR6EEEZHRLRT5LOK6RESLA3ZI5RK6LE4FQGIBEACVMKQ57DYMN",
+      "amount": "15.7",
+      "tx": "fa1b7de50f9d5882e4e734a7c472e4fb1e91e857c35169f8fa64f5217289d401",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GAKGR6HIPR34JVYLKOERZZXEMRIBRXHY63JPMXHYCDKM3ZEB7WZKKNPX",
+      "amount": "0.37",
+      "tx": "7aae558ece4a147da54ad21555666aae000a0774a38947fcbc0597b941f9fe85",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GB5ERYQOOYMDVI5QXNONAXUVSWQAHZP4S4PXPGCULIPVEW4MQUJYEVLZ",
+      "amount": "7.77",
+      "tx": "b9de3108fa8c47023c25434158fe5eac1d54aba5a8764002bc976129dddea3ec",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GAKWTZ5ZYO4SLMQHIQIEOAU2KV23CNFJJIHITTKMXE22YS2QW577RSNV",
+      "amount": "120.5",
+      "tx": "41b419aef7b462a75859943164393f8f46c627d15e5ac630e7394e4e5df29a8e",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GBH7XWEGT2DUGBPH4UZ7DDIXL4MR627WZLGUQG6WZO2KDPPTYLILV3DX",
+      "amount": "250",
+      "tx": "846bd81e632b471a749830be8daa83759e13fe88b17fcb4addfb942d1108e1f2",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GA76BGY6GA6EVHYMYV3OJGC3A6LMJJ3R4ZHZHO6KGR4T3DZGKNFJY2NZ",
+      "amount": "99.99",
+      "tx": "975927d2387f3a3c1b29651675d77ba461a5c19d4a0f5706b61ac766d49a30f8",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GAKW2ISIF6767HDGJX2T6DPEQWAGMWUKL7DPANYUFKZASJHAVNRXQTY6",
+      "amount": "45.25",
+      "tx": "dc14bf577d2b5d4699bf132cb4bc20aaa4f513eb67cd013849cebe4f351ea3bd",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GD3VSNZ2KZEOBBX5T3CC33P3Q54NJO3FDGLVCGF5TMFCSIYJATXKCTPB",
+      "amount": "180.8",
+      "tx": "bd1d35234533268be22cec7e9daad4b7b4994121a42fd207cce02c4e29fab616",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GAJEMOUGGP27DZIWG6446R5EH5SUZCLCVBSGPTP5W43LJOXFOKKCHC5M",
+      "amount": "64.64",
+      "tx": "a7700e91011410f19a83bb38c750f37053166102103a0135c0d03ad3dec7d5b7",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GDLD2VWGWP2DQFXRSZ3AVPOFEMGC2RIVWXBHPP5V5PO7A3KEB6CBWTAO",
+      "amount": "200.01",
+      "tx": "26cfcabded1fe5749cd8a18a12793a1fc168acc2607d14254ea6c90c34131b72",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GD6BVP6SD4FV5FMIT24C5IW3422WDBYPTHHYHZPKVGQQJAHRPTFKYBVR",
+      "amount": "88.8",
+      "tx": "45dd85789d808ff46ca66800b71007a7b2687a9bc298a34c2ed3368014affd83",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GBAAJ5OQG2QNO3DU3LOZYEKI444ART37WQFFJK4FEB5TMCIZL4623LXU",
+      "amount": "150.15",
+      "tx": "79e54255922627e3732fd8a57e14827c1d398b614f4b49de65e374e8591a57af",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GBDMPO6GGKDUWOGGKOFYJGGDFXCEVSILVHP5OBWXN7WLTZCWN7NOVXD5",
+      "amount": "33.33",
+      "tx": "70b97840013185ec07063ba1ed85dca020de0ac82312c221d3e2bc763a3cf69e",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GAIQJWDZ5I7S7MOEIW5NXYO5EKINZL3WUDV7D6MYZMWPQP2R6654BDY7",
+      "amount": "60.69",
+      "tx": "fc7edbc8c0e8125d776b38ff801d338fd02fe03ffb650cfbb63f62cf60503236",
+      "attempt": 1,
+      "error": null
+    },
+    {
+      "wallet": "GB6SYT3KJBDEYXJP24RWGMLXOXX5YXV3266TKQ3YTSVPLD4KACWLWFQ3",
+      "amount": "14",
+      "tx": "2814c8b4c3d0ef12d016df76e5fb77a5959ff5e02458ba6a9fcb26018a7bf257",
+      "attempt": 1,
+      "error": null
+    }
+  ],
+  "failures": [],
+  "poolBefore": {
+    "name": "presale pooling for jumper ico",
+    "target": "1345",
+    "raised": "0",
+    "deadline": "2026-12-18T16:00:00.000Z",
+    "token": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+    "claimed": false,
+    "cancelled": false,
+    "organizer": "GAWZFEIEFRX35AEW7FXKJF37RUCYLPEPAVICZOW67DBVALB5WNBVVICF",
+    "beneficiary": "GBRHQUZHBEHFOGU6Q2BW6RTWOM57GS4NNCTBREDLBCXZ3NULV23QPRAB",
+    "contributors": 0
+  },
+  "poolAfter": {
+    "raised": "1345",
+    "contributors": 16,
+    "claimed": false,
+    "cancelled": false
+  },
+  "elapsedSec": "334.4"
+}

@@ -14,6 +14,7 @@ import {
   EXPLORER_TX,
   EXPLORER_ACCOUNT,
 } from "@/lib/cuota";
+import { formatReceiptDateTime } from "@/lib/receipt";
 
 export function Stamp({
   kind,
@@ -50,13 +51,8 @@ export function Bill({
     Math.round((pool.raisedUsdc / pool.targetUsdc) * 100),
   );
   const left = Math.max(0, pool.targetUsdc - pool.raisedUsdc);
-  const deadline = new Date(pool.deadline * 1000).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const deadline = formatReceiptDateTime(pool.deadline);
+  const eventAtByTx = new Map(pool.events.map((e) => [e.txHash, e.at]));
 
   return (
     <article className="bill" aria-label={`Bill: ${pool.title}`}>
@@ -167,7 +163,15 @@ export function Bill({
                 </span>
               )}
             </span>
-            {c.at && <span className="when">{c.at}</span>}
+            {(() => {
+              const at =
+                c.txHash && eventAtByTx.has(c.txHash)
+                  ? formatReceiptDateTime(eventAtByTx.get(c.txHash) as string)
+                  : pool.isDemo && c.at
+                    ? `${c.at} WAT`
+                    : "";
+              return at ? <span className="when">{at}</span> : null;
+            })()}
             <span className="leader" aria-hidden="true" />
             {c.txHash ? (
               <a

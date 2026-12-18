@@ -108,22 +108,12 @@ export function validXdr(v: unknown): v is string {
   return typeof v === "string" && v.length >= 1 && v.length <= 100_000;
 }
 
-/** In-memory rate limit, per route + caller. Resets on server restart. */
-const buckets = new Map<string, number[]>();
-export function rateLimited(key: string, limit: number, windowMs = 60_000): boolean {
-  const now = Date.now();
-  if (buckets.size > 5000) {
-    for (const [k, v] of buckets) if (v.every((t) => now - t >= windowMs)) buckets.delete(k);
-  }
-  const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (hits.length >= limit) {
-    buckets.set(key, hits);
-    return true;
-  }
-  hits.push(now);
-  buckets.set(key, hits);
-  return false;
-}
+/**
+ * Rate limiting lives in ./rate-limit: in-memory by default, durable
+ * across instances when Upstash/KV REST env is set. Routes await
+ * rateLimitedDurable, which falls back to memory on any Redis failure.
+ */
+export { rateLimited, rateLimitedDurable } from "./rate-limit";
 
 export function callerKey(req: Request, route: string): string {
   const ip =

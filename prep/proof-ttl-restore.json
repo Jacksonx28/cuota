@@ -1,0 +1,210 @@
+{
+  "network": "testnet",
+  "feature": "ttl-restore",
+  "startedAt": "2026-12-18T16:14:12.183Z",
+  "rows": [
+    {
+      "name": "min_persistent_ttl read live",
+      "ok": true,
+      "detail": "120960"
+    },
+    {
+      "name": "sacrificial contract deployed (shared wasm, own instance)",
+      "ok": true,
+      "detail": "CALIAGNJMIRSNPFADFN2PWVNYG2I2CL33QZGGSAPLRIL2SPATYYLBL2C"
+    },
+    {
+      "name": "sacrificial pool created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh instance TTL is the network minimum",
+      "ok": true,
+      "detail": "remaining=120958 liveUntil=6438321"
+    },
+    {
+      "name": "fresh pool 0 TTL is the network minimum",
+      "ok": true,
+      "detail": "remaining=120959 liveUntil=6438322"
+    },
+    {
+      "name": "ExtendFootprintTtl(extendTo=100) submitted live, liveUntil unchanged",
+      "ok": true,
+      "detail": "instance=6438321 pool 0=6438322"
+    },
+    {
+      "name": "archived entry returned by RPC with liveUntilLedgerSeq = 0",
+      "ok": true,
+      "detail": "latest=6317364"
+    },
+    {
+      "name": "keeper readTtls + planPass classify it archived",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "legacy read-only restore simulates as cheap no-op",
+      "ok": true,
+      "detail": "5844"
+    },
+    {
+      "name": "fixed read-write restore simulates with real rent fee",
+      "ok": true,
+      "detail": "82657"
+    },
+    {
+      "name": "keeper extend on archived entry refused via restorePreamble",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "never-existed restore error shape documented",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "live-entry restore control simulates as no-op",
+      "ok": true,
+      "detail": "5844"
+    }
+  ],
+  "txs": {
+    "deploy_sacrificial": "1761cc332b7cc8fc7cfa37778558627dfc3aa43a60392bba2e4c041be4c47aee",
+    "create_pool": "7ccbd91a728e1b1981b1522bc472a212ce7487b43988ebbbb2b22b7234b0a745",
+    "extend_to_100": "c2b9e06c89c94171d7f994ff06dfbfaa074cea3cab74f87cc89a2f2fce738883"
+  },
+  "provenLive": [
+    "Fresh persistent entries (instance + Pool) start at min_persistent_ttl = 120,960 ledgers; no shorter TTL is available at creation.",
+    "ExtendFootprintTtl with extendTo=100 on fresh entries succeeds on-chain but does not shorten liveUntil; archival cannot be forced early.",
+    "RPC returns archived entries with liveUntilLedgerSeq = 0 (not absent); keeper now classifies that as archived."
+  ],
+  "provenBySimulation": [
+    "Keeper RestoreFootprint construction (read-write footprint) simulates successfully against a genuinely archived testnet entry with a real rent fee; the previous read-only construction was a silent no-op.",
+    "ExtendFootprintTtl on an archived entry simulates with a restorePreamble; keeper now refuses to assemble it.",
+    "RestoreFootprint on a never-existed key fails simulation with \"Missing entry to restore for key ...\"."
+  ],
+  "notProven": [
+    "A submitted RestoreFootprint transaction: no Cuota-owned archived entry exists (all 102 keeper-tracked keys live at proof time), natural archival of the sacrificial canary needs ~7 days, and the only genuinely archived entry available belongs to another project and was not mutated. The canary planted here makes the submitted proof possible after its liveUntil ledger."
+  ],
+  "networkConfig": {
+    "latestLedger": 6317359,
+    "maxEntryTtl": 3110400,
+    "minTemporaryTtl": 720,
+    "minPersistentTtl": 120960
+  },
+  "archiveWait": {
+    "minPersistentTtlLedgers": 120960,
+    "approxDaysAt5sPerLedger": 7,
+    "feasibleWithin30Min": false,
+    "note": "Temporary entries (min 720 ledgers) are deleted, not archived, so they cannot prove RestoreFootprint either."
+  },
+  "sacrificialWallet": "GDVRXDV3FPMLYNEB24IRAHUIZA6E2YOZQZU64MYPMD76ACKDKCO4RJAU",
+  "sacrificialContractId": "CALIAGNJMIRSNPFADFN2PWVNYG2I2CL33QZGGSAPLRIL2SPATYYLBL2C",
+  "sacrificialFreshTtl": {
+    "latestLedger": 6317363,
+    "entries": [
+      {
+        "label": "instance",
+        "liveUntilLedgerSeq": 6438321,
+        "remaining": 120958
+      },
+      {
+        "label": "pool 0",
+        "liveUntilLedgerSeq": 6438322,
+        "remaining": 120959
+      }
+    ]
+  },
+  "extendTo100": {
+    "before": {
+      "latestLedger": 6317363,
+      "entries": [
+        {
+          "label": "instance",
+          "liveUntilLedgerSeq": 6438321,
+          "remaining": 120958
+        },
+        {
+          "label": "pool 0",
+          "liveUntilLedgerSeq": 6438322,
+          "remaining": 120959
+        }
+      ]
+    },
+    "after": {
+      "latestLedger": 6317364,
+      "entries": [
+        {
+          "label": "instance",
+          "liveUntilLedgerSeq": 6438321,
+          "remaining": 120957
+        },
+        {
+          "label": "pool 0",
+          "liveUntilLedgerSeq": 6438322,
+          "remaining": 120958
+        }
+      ]
+    }
+  },
+  "canary": {
+    "contractId": "CALIAGNJMIRSNPFADFN2PWVNYG2I2CL33QZGGSAPLRIL2SPATYYLBL2C",
+    "archiveAfterLedger": 6438322,
+    "approxArchiveAt": "2026-12-25T16:14:02.000Z",
+    "note": "Left un-bumped at minimum TTL. After archiveAfterLedger, run the keeper restore against this contract for a genuine submitted RestoreFootprint proof (expected roughly 7 days after startedAt)."
+  },
+  "sponsor": "GAJ7SZY7\u2026",
+  "archivedEntry": {
+    "contractId": "CB4XJYNXQ62TCXI3GKCVBWADTSTFWYL3ZLYS3MKYPWRANOSADRZG4A7N",
+    "source": "https://fluxora-website.vercel.app/limitations/",
+    "latestLedger": 6317364,
+    "rpcReturnedEntry": true,
+    "liveUntilLedgerSeq": 0,
+    "lastModifiedLedgerSeq": 4922351,
+    "submittedRestore": false,
+    "note": "Third-party public canary; simulation only, entry not mutated."
+  },
+  "simulations": [
+    {
+      "label": "legacy restore, read-only footprint, archived entry",
+      "simulationError": null,
+      "minResourceFee": "5844",
+      "restorePreambleFee": null,
+      "assembledFeeStroops": null
+    },
+    {
+      "label": "keeper restore, read-write footprint, archived entry",
+      "simulationError": null,
+      "minResourceFee": "82657",
+      "restorePreambleFee": null,
+      "assembledFeeStroops": "1082657"
+    },
+    {
+      "label": "keeper extend, archived entry (must refuse)",
+      "simulationError": "sim extend: entry archived (restorePreamble present), restore first"
+    },
+    {
+      "label": "keeper restore, never-existed Pool(9999) key",
+      "simulationError": "sim restore: Missing entry to restore for key ContractData(LedgerKeyContractData { contract: Contract(ContractId(Hash(87bcd5f06027303bb069b16d22bddcbac1a3ba6f2355426d279b58d1405c26e9))), key: Vec(Some(ScVec(VecM([Symbol(ScSymbol(StringM(Pool))), U64(9999)])))), durability: Persistent })"
+    },
+    {
+      "label": "keeper restore, live sacrificial instance (control)",
+      "simulationError": null,
+      "minResourceFee": "5844",
+      "restorePreambleFee": null,
+      "assembledFeeStroops": "1005844"
+    }
+  ],
+  "unitTest": {
+    "file": "scripts/ttl-keeper.test.mjs",
+    "command": "node --test scripts/ttl-keeper.test.mjs",
+    "covers": "mocked RPC archived (liveUntil=0) -> restore read-write -> live low TTL -> bump read-only; absent/long-lived classification; restorePreamble refusal; restore sim error propagation"
+  },
+  "keeperFixes": [
+    "footprintTx: RestoreFootprint keys go in the read-write footprint (was read-only = no-op).",
+    "readTtls: liveUntilLedgerSeq = 0 treated as archived (was read as expired-live and sent to extend).",
+    "footprintTx: extend simulation carrying restorePreamble is refused instead of assembled into a doomed tx.",
+    "planPass extracted as pure function; keeper exports footprintTx/readTtls/planPass/instanceKey and only runs main when invoked directly."
+  ]
+}

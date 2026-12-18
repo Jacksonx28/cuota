@@ -18,6 +18,7 @@ import {
   shortHash,
 } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
+import { formatReceiptDateTime } from "@/lib/receipt";
 
 const LABELS: Record<string, string> = {
   create: "Bill created",
@@ -56,12 +57,7 @@ export function ReceiptList({ events }: { events: PoolEvent[] }) {
             {receiptLabel(e)}
             <span className="when" style={{ display: "block" }}>
               {e.address ? `${shortAddress(e.address)} · ` : ""}
-              {new Date(e.at).toLocaleString("en-GB", {
-                day: "numeric",
-                month: "short",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
+              {formatReceiptDateTime(e.at)}
             </span>
           </span>
           <span className="leader" aria-hidden="true" />

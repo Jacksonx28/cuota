@@ -14,7 +14,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { ReceiptStudio } from "./ReceiptStudio";
-import type { ReceiptData } from "@/lib/receipt";
+import { formatReceiptDateTime, type ReceiptData } from "@/lib/receipt";
 import { Pool, contributionsOpen, coverShareText, fmtUsdc, isValidAmount, poolHref, poolPhase, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { contribute, contributeFor } from "@/lib/tx";
@@ -79,7 +79,8 @@ export function ContributeForm({
       result,
     });
     if (result.ok) {
-      setReceipt({title: pool.title, subtitle: "Your contribution", status: "Contribution confirmed", demo: false, date: new Date().toLocaleString("en-GB", { timeZone: "UTC" }) + " UTC", rows: [{name: displayName.trim() || shortAddress(signer.address), amount: n, txHash: result.txHash}]});
+      const now=formatReceiptDateTime(new Date());
+      setReceipt({title: pool.title, subtitle: "Your contribution", status: "Contribution confirmed", demo: false, dates: [...(pool.createdAt?[{label:"Pool created",value:formatReceiptDateTime(pool.createdAt)}]:[]), ...(pool.deadline>0?[{label:"Closes",value:formatReceiptDateTime(pool.deadline)}]:[])], generatedAt: now, rows: [{name: displayName.trim() || shortAddress(signer.address), amount: n, txHash: result.txHash, at: now}]});
       setAmount("");
       router.refresh();
     }
@@ -224,7 +225,7 @@ export function ContributeForm({
           <TxStatus state={txState} />
         </>
       )}
-      {receipt && <div ref={receiptRef} tabIndex={-1} className="contribution-receipt"><h3>{receipt.demo ? "Your sample receipt" : "Your contribution is confirmed"}</h3><ReceiptStudio key={`${receipt.date}-${receipt.rows[0].amount}`} data={receipt} compact /></div>}
+      {receipt && <div ref={receiptRef} tabIndex={-1} className="contribution-receipt"><h3>{receipt.demo ? "Your sample receipt" : "Your contribution is confirmed"}</h3><ReceiptStudio key={`${receipt.generatedAt}-${receipt.rows[0].amount}`} data={receipt} compact /></div>}
       {!pool.isDemo && !closed && !fundedOpen && !cover && pool.supportsCover && <AskToCover pool={pool} />}
       <p style={{ marginTop: 20, display: "flex", gap: 18, flexWrap: "wrap" }}>
         <Link href={poolHref(pool, "/claim")}>

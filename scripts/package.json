@@ -1,1 +1,1 @@
-{"name":"cuota-scripts","private":true,"type":"module","dependencies":{"@stellar/stellar-sdk":"^17.4.0"}}
+{"dependencies":{"@stellar/stellar-sdk":"^17.4.0"},"name":"cuota-scripts","private":true,"scripts":{"test":"node --test *.test.mjs"},"type":"module"}

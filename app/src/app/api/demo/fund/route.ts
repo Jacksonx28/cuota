@@ -13,7 +13,7 @@ import {
   isJsonRequest,
   issuerKeypair,
   jsonError,
-  rateLimited,
+  rateLimitedDurable,
   rpc,
   testAsset,
 } from "@/lib/server/stellar";
@@ -26,7 +26,7 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   if (!isJsonRequest(req)) return jsonError("Send JSON.", 415);
-  if (rateLimited(callerKey(req, "demo-fund"), 20))
+  if (await rateLimitedDurable(callerKey(req, "demo-fund"), 20))
     return jsonError("Too many demo funding requests. Wait a minute.", 429);
   const issuer = issuerKeypair();
   const asset = testAsset();
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   const address = typeof body?.address === "string" ? body.address : "";
   if (!S.StrKey.isValidEd25519PublicKey(address))
     return jsonError("Send a valid Stellar account address.", 400);
-  if (rateLimited(`demo-fund-addr:${address}`, 6))
+  if (await rateLimitedDurable(`demo-fund-addr:${address}`, 6))
     return jsonError("This demo wallet has been topped up enough for now.", 429);
 
   let account = await horizon.loadAccount(address).catch(() => null);

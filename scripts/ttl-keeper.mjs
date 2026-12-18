@@ -20,7 +20,12 @@
 //     footprint), signed by the sponsor key
 //   - entries missing from the ledger (archived) are reported and a
 //     RestoreFootprint is attempted for them; restored entries are
-//     then bumped on the next pass of the same run
+//     then bumped on the next pass of the same run. Two mechanics
+//     proven against a genuinely archived testnet entry on
+//     2026-12-18 (prep/proof-ttl-restore.json): the RPC returns
+//     archived entries with liveUntilLedgerSeq = 0 (not absent), and
+//     RestoreFootprint only restores keys in the READ-WRITE
+//     footprint; a read-only footprint simulates as a silent no-op.
 // Idempotent: entries already long-lived are skipped, so a second
 // run immediately after a successful one bumps nothing.
 //
@@ -33,9 +38,14 @@
 //   TTL_EXTEND_TO    ledgers to extend to (default 500000, network clamps)
 //   TTL_THRESHOLD    bump when remaining below this (default 100000)
 //
-// Suggested cron: weekly through judging, stop after 31 Jan 2027.
-// Idempotent: entries above the 100k threshold are skipped, so most
-// weekly runs send nothing; a run that bumps everything to 500k
+// Suggested cron: every 2-3 days through judging, stop after
+// 31 Jan 2027. NOT weekly at the default 100k threshold: fresh
+// entries start at the 120,960-ledger minimum persistent TTL and
+// are skipped while above 100k, so a 7-day gap (120,960 ledgers)
+// can skip straight past the bump window into archival. Either
+// run every 2-3 days or raise TTL_THRESHOLD well above 120,960.
+// Idempotent: entries above the threshold are skipped, so most
+// runs send nothing; a run that bumps everything to 500k
 // ledgers costs roughly 190 testnet XLM in rent fees across all
 // generations (first real run, 2026-12-18). The run prints the
 // exact total.
@@ -91,7 +101,7 @@ const dataKey = (contractId, key) =>
       durability: S.xdr.ContractDataDurability.persistent,
     }),
   );
-const instanceKey = (contractId) => dataKey(contractId, S.xdr.ScVal.scvLedgerKeyContractInstance());
+export const instanceKey = (contractId) => dataKey(contractId, S.xdr.ScVal.scvLedgerKeyContractInstance());
 const poolKey = (contractId, id) =>
   dataKey(contractId, S.nativeToScVal(['Pool', BigInt(id)], { type: ['symbol', 'u64'] }));
 const contributionKey = (contractId, id, who) =>
@@ -121,33 +131,67 @@ async function sendAndWait(tx, kp) {
   throw new Error(`timeout waiting for ${sent.hash}`);
 }
 
-/** One ExtendFootprintTtl (or RestoreFootprint) tx for a batch of keys. */
-async function footprintTx(kp, keys, restore) {
-  const acct = await rpc.getAccount(kp.publicKey());
+/**
+ * One ExtendFootprintTtl (or RestoreFootprint) tx for a batch of keys.
+ * Extend takes the keys read-only; restore MUST take them read-write
+ * (read-only restore is a silent no-op, proven 2026-12-18).
+ */
+export async function footprintTx(kp, keys, restore, rpcClient = rpc) {
+  const acct = await rpcClient.getAccount(kp.publicKey());
   const op = restore
     ? S.Operation.restoreFootprint({})
     : S.Operation.extendFootprintTtl({ extendTo: EXTEND_TO });
+  const data = new S.SorobanDataBuilder();
+  if (restore) data.setReadWrite(keys);
+  else data.setReadOnly(keys);
   const tx = new S.TransactionBuilder(acct, { fee: '1000000', networkPassphrase: PASS })
     .addOperation(op)
-    .setSorobanData(new S.SorobanDataBuilder().setReadOnly(keys).build())
+    .setSorobanData(data.build())
     .setTimeout(180)
     .build();
-  const sim = await rpc.simulateTransaction(tx);
+  const sim = await rpcClient.simulateTransaction(tx);
   if (S.rpc.Api.isSimulationError(sim)) throw new Error(`sim ${restore ? 'restore' : 'extend'}: ${sim.error}`);
+  // Extending an archived entry simulates "successfully" but carries
+  // a restorePreamble; assembleTransaction ignores it and the tx
+  // would fail on-chain. Refuse and let the restore path handle it.
+  if (!restore && sim.restorePreamble) {
+    throw new Error('sim extend: entry archived (restorePreamble present), restore first');
+  }
   const assembled = S.rpc.assembleTransaction(tx, sim).build();
-  return { tx: assembled, feeStroops: BigInt(assembled.fee) };
+  return { tx: assembled, feeStroops: BigInt(assembled.fee), sim };
 }
 
-async function readTtls(keys) {
-  // Returns Map keyXdrBase64 -> liveUntilLedgerSeq (absent = archived/missing)
+export async function readTtls(keys, rpcClient = rpc) {
+  // Returns Map keyXdrBase64 -> liveUntilLedgerSeq.
+  // Absent from the map = archived/missing: never-existed keys are
+  // omitted by the RPC, and archived keys come back with
+  // liveUntilLedgerSeq = 0 (observed live 2026-12-18), so 0 is
+  // dropped here rather than read as an expired-but-live entry.
   const out = new Map();
   let latestLedger = 0;
   for (const batch of chunks(keys, BATCH)) {
-    const res = await rpc.getLedgerEntries(...batch);
+    const res = await rpcClient.getLedgerEntries(...batch);
     latestLedger = res.latestLedger;
-    for (const e of res.entries) out.set(e.key.toXDR('base64'), e.liveUntilLedgerSeq);
+    for (const e of res.entries) {
+      if (e.liveUntilLedgerSeq > 0) out.set(e.key.toXDR('base64'), e.liveUntilLedgerSeq);
+    }
   }
   return { ttls: out, latestLedger };
+}
+
+/** Pure pass planning: which keys are archived, which to bump. */
+export function planPass(keys, ttls, latestLedger, threshold = THRESHOLD) {
+  const archived = keys.filter((k) => {
+    const until = ttls.get(k.key.toXDR('base64'));
+    return until === undefined || until <= latestLedger;
+  });
+  const archivedSet = new Set(archived);
+  const toBump = keys.filter((k) => {
+    if (archivedSet.has(k)) return false;
+    const until = ttls.get(k.key.toXDR('base64'));
+    return until !== undefined && until - latestLedger < threshold;
+  });
+  return { archived, toBump, skipped: keys.length - archived.length - toBump.length };
 }
 
 async function collectKeys(kp, contract) {
@@ -170,7 +214,10 @@ async function collectKeys(kp, contract) {
   try {
     poolCount = Number(await simulateView(kp.publicKey(), contract.id, 'pool_count', []));
   } catch (e) {
-    console.log(`  pool_count failed (${String(e.message).slice(0, 120)}); instance may be archived`);
+    // Instance archived: only instance+code keys are known this run.
+    // After they are restored, re-run the keeper to collect and
+    // restore/bump the pool and contribution keys.
+    console.log(`  pool_count failed (${String(e.message).slice(0, 120)}); instance may be archived, re-run after restore`);
     return { keys, poolCount: null };
   }
   for (let id = 0; id < poolCount; id++) {
@@ -206,18 +253,13 @@ async function main() {
 
     for (let pass = 0; pass < 2; pass++) {
       const { ttls, latestLedger } = await readTtls(keys.map((k) => k.key));
-      const archived = keys.filter((k) => !ttls.has(k.key.toXDR('base64')));
-      const toBump = keys.filter((k) => {
-        const until = ttls.get(k.key.toXDR('base64'));
-        return until !== undefined && until - latestLedger < THRESHOLD;
-      });
-      const skipped = keys.length - archived.length - toBump.length;
+      const { archived, toBump, skipped } = planPass(keys, ttls, latestLedger);
       const remaining = keys
         .map((k) => ttls.get(k.key.toXDR('base64')))
         .filter((v) => v !== undefined)
         .map((v) => v - latestLedger);
       console.log(
-        `  pass ${pass + 1}: latestLedger=${latestLedger} remaining min=${Math.min(...remaining)} max=${Math.max(...remaining)} ` +
+        `  pass ${pass + 1}: latestLedger=${latestLedger} remaining min=${remaining.length ? Math.min(...remaining) : 'n/a'} max=${remaining.length ? Math.max(...remaining) : 'n/a'} ` +
           `bump=${toBump.length} skip(long-lived)=${skipped} archived/missing=${archived.length}`,
       );
       if (pass === 0) {
@@ -276,7 +318,11 @@ async function main() {
   );
 }
 
-main().catch((e) => {
-  console.error('ttl-keeper failed:', e.message);
-  process.exit(1);
-});
+// Run only when invoked directly, so tests/proof scripts can import
+// footprintTx / readTtls / planPass without triggering a keeper run.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((e) => {
+    console.error('ttl-keeper failed:', e.message);
+    process.exit(1);
+  });
+}

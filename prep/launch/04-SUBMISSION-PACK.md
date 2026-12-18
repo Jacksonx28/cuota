@@ -1,0 +1,101 @@
+# Step 4: DoraHacks submission pack (paste-ready)
+
+Event: Stellar Hacks: Full Orbit. Deadline 29 Dec 2026, 21:00 WAT.
+Target submit: 27 Dec. Jackson signs in, links wallet, ticks terms,
+presses submit himself. Muse never does those steps.
+
+## Fields
+
+Title: Cuota
+Tagline: Everyone pays their share. Nobody holds the money.
+
+Description:
+Cuota lets family, friends, classmates, teammates, or any group pool
+USDC toward one named bill: rent, school fees, a hospital bill, a trip,
+an event levy, a wedding contribution. Anyone with the pool link can
+view the bill and pay their share. Funds sit in a Soroban escrow
+contract on Stellar, not in the organiser's account. The contract pays
+only the beneficiary named at creation; there is no admin, redirect, or
+payee-change function. If the target is missed by the deadline, every
+contributor is refunded automatically.
+
+The beneficiary claims with their account signature plus a claim code
+whose hash is stored on-chain. Sponsored reserves create their account
+at 0 XLM with a sponsored trustline, and a fee-bump transaction pays the
+claim fee, so claiming costs zero XLM, including for existing accounts
+without a trustline. A conditional matching tranche unlocks only if the
+group reaches a threshold, else it refunds to the matcher. Organiser
+cancel before target refunds everyone. A contributor exit uses a
+48-hour withdrawal delay that a majority vote of other contributors can
+waive, void if the target is met. A contributor can ask someone to
+cover their share through a cover link: the bill credits their line
+while refund and withdrawal rights stay with the payer. Cross-chain
+USDC contributions via Circle CCTP are built as a labelled testnet
+beta (adapter and relayer live, end-to-end burn pending a faucet
+claim). Lost claim codes can be rotated by
+the organiser before claim without moving funds or changing the payee.
+
+Nigerian-led, global product: the group-collection behaviour is home
+turf, the rails are Stellar, amounts are USDC, and Cuota makes no naira
+payout promise. Bank conversion is the beneficiary's own off-ramp step
+until a licensed partner exists.
+
+Tech stack: Soroban smart contract (Rust, soroban-sdk), Stellar testnet,
+sponsored reserves (CAP-33), fee-bump transactions, Next.js frontend,
+Freighter wallet plus labelled demo wallet, contract events for the
+contributor list and My bills, sponsor service for zero-XLM onboarding.
+
+Links:
+- Live app: https://getcuota.vercel.app
+- Repo: https://github.com/Jacksonx28/cuota
+- How it works: https://getcuota.vercel.app/how-it-works
+- Demo video: [add after recording, step 3]
+- Real pool (Friendsgiving, claimed): https://getcuota.vercel.app/pool/1
+
+Contract ID (Stellar testnet):
+CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E
+CCTP adapter: CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS
+Earlier bills (incl. Friendsgiving on CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B)
+stay reachable under contract-tagged links under their original terms.
+Test token SAC (own testnet issuer, honestly not Circle USDC):
+CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK
+
+## Proof tx table (testnet, from repo prep/ records; first five rows are the 2026-12-15 original rehearsal contract CDWXQ67K...KGTHE)
+
+| Proof | Tx |
+|---|---|
+| Zero-XLM claim, fee-bump, 60 received, XLM 0 before/after | 8d8e584bac69d82c8e46c76f55550e7da7126b2cb90c666e70286211defadf91 |
+| Sponsored beneficiary created at 0 XLM | 8975de72885c4d2714268e68019e77fcad6001db3b216cbbd8626993f88a9ad5 |
+| Contribution that unlocked match | 21a661abbb592ab4012b37181a805fd81d2b7ab07521b10a7f1616e1ad6ab53b |
+| Missed-target refund, repeat pays 0 | 917af44356ffd84afdc5382d3dc6e903883e511d63a8884a7dc4386583cb3176 |
+| Match refund on miss | efa803ce31639ff549eba9bc89ca9ea673c7640621df9999ee9ae106654c9fb8 |
+| Cover claim incl. covered money + match, on cover contract CBN7XSNO...F5BKCRF (superseded; current contract carries cover plus CCTP and excess refund) | 9a6cf3e71a997b11d573b6efcf107b6160733535cedae26e654ea712f7107e96 |
+| Friendsgiving real pool: 312 + 269 + 400 cover = 981 of 690, beneficiary claimed 981 (original terms) | aed071f336b43cb1e3bdaeefc1056861b4ce2406fc767f315513c6f3a979d3de |
+| Excess refund proof claim exactly 690 of 981 (current contract) | 9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e |
+| Excess refunds sum exactly 291 pro-rata | dd4d76b5830f1f21c3ca3efe9744b54b086e1f5ca29cc80c7ef0dbbb30c93d24, d8c3e76a4a7a5976a5e184c3fa281040832e69853b9a126758ed9291ef00ba6d, 73fe71334a23fb205860b76097c35b5d2b6fdfb580f03efc95249db34be55a92 |
+| Back-test zero-XLM claim exactly target 100 (live APIs, 22/22) | a95edfe3a07620274cd66a70a1ca24b07deb204d75611111cc4cece0be9229da |
+
+Contract tests 31 Cuota + 2 CCTP adapter. Fresh-wallet proofs:
+proof-excess.json 17/17, proof-backtest.json 22/22 through live APIs
+(sponsor-drain hole found in back-test and capped). Scenario sweep:
+prep/SCENARIOS.md in repo.
+
+## Honest not-built section
+
+- Testnet only, test USDC from our own issuer, no real money moved.
+- No naira payout and no licensed off-ramp partner yet.
+- CCTP cross-chain contributions built as testnet beta: adapter deployed, relayer live, execute/reconcile unit-proven, end-to-end burn not yet landed (faucet-gated), labelled beta in UI.
+- Muxed bill addresses and contribution credit passport deferred.
+- Cover-my-share links built and proven 2026-12-17 (prep/proof-cover.json, 13/13 fresh-wallet rows; refund and withdrawal rights follow the payer).
+- Sponsor service is single-instance with in-memory rate limits.
+- Jackson's redesign shipped live 2026-12-17 (scroll story, receipt studio, mobile drawer).
+
+## Jackson-only checklist
+
+1. DONE: Freighter pass, Friendsgiving created and paid by Jackson.
+2. DONE: real pool claimed, proof hashes above.
+3. Launch thread posted by Jackson, link added to submission if asked.
+4. Demo video recorded, approved, uploaded, link added above.
+5. DoraHacks sign-in, wallet link, terms tick, submit: Jackson himself.
+6. Screenshot the submitted page, save it, note the time WAT.
+7. Funded Stellar mainnet wallet ready in case of a prize claim.

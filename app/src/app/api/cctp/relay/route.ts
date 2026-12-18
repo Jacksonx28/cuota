@@ -45,7 +45,7 @@ import {
   callerKey,
   isJsonRequest,
   jsonError,
-  rateLimited,
+  rateLimitedDurable,
   rpc,
   sponsorKeypair,
 } from "@/lib/server/stellar";
@@ -65,7 +65,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!isJsonRequest(req)) return jsonError("Send JSON.", 415);
-  if (rateLimited(callerKey(req, "cctp-relay"), 20))
+  if (await rateLimitedDurable(callerKey(req, "cctp-relay"), 20))
     return jsonError("Too many relay checks. Wait a minute and try again.", 429);
   const sponsor = sponsorKeypair();
   if (!sponsor)

@@ -299,6 +299,8 @@
 [data-theme="dark"] .share-receipt footer p,
 [data-theme="dark"] .share-receipt footer small { color: var(--text-muted); }
 [data-theme="dark"] .receipt-line { border-bottom-color: var(--line); }
+[data-theme="dark"] .receipt-dates dt,
+[data-theme="dark"] .receipt-row-time { color: var(--text-muted); }
 [data-theme="dark"] .closing-cta a:not(.btn) { color: #e3eaff; }
 [data-theme="dark"] .closing-cta .btn-lime,
 [data-theme="dark"] .closing-cta .btn-lime:hover { color: #182349; }
