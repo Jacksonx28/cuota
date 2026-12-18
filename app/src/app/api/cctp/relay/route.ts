@@ -18,14 +18,32 @@
  */
 
 import * as S from "@stellar/stellar-sdk";
-import {
-  CCTP_ADAPTER_ID,
-  NETWORK_PASSPHRASE,
-  plainChainError,
-} from "@/lib/cuota";
+import { CCTP_ADAPTER_ID, NETWORK_PASSPHRASE } from "@/lib/cuota";
+
+// Adapter error codes are their own namespace; the Cuota contract map
+// would mistranslate them (adapter #6 is WrongBurnToken, not amount).
+const ADAPTER_ERRORS: Record<number, string> = {
+  1: "The adapter is not configured.",
+  2: "That CCTP message could not be read.",
+  3: "The hook data does not name a Cuota bill.",
+  4: "That mint was not addressed to Stellar Cuota.",
+  5: "That source chain is not supported.",
+  6: "That burn was not Circle USDC.",
+  7: "That mint recipient was not the Cuota forwarder.",
+  8: "That mint was already credited. It cannot count twice.",
+  9: "The minted amount did not match the burn.",
+  10: "That nonce has not settled on Stellar yet.",
+  11: "The adapter balance is short. Try again shortly.",
+  12: "That amount is not valid.",
+};
+function adapterError(err: string): string {
+  const m = err.match(/Error\(Contract, #(\d+)\)/);
+  return (m && ADAPTER_ERRORS[Number(m[1])]) || "The adapter refused this mint.";
+}
 import { addResourceLeeway } from "@/lib/resource-leeway";
 import {
   callerKey,
+  isJsonRequest,
   jsonError,
   rateLimited,
   rpc,
@@ -46,16 +64,17 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!isJsonRequest(req)) return jsonError("Send JSON.", 415);
   if (rateLimited(callerKey(req, "cctp-relay"), 20))
     return jsonError("Too many relay checks. Wait a minute and try again.", 429);
   const sponsor = sponsorKeypair();
   if (!sponsor)
     return jsonError("The relayer is not configured on this server.", 503);
   const body = (await req.json().catch(() => null)) as {
-    sourceDomain?: number;
-    txHash?: string;
+    sourceDomain?: unknown;
+    txHash?: unknown;
   } | null;
-  if (!body || (body.sourceDomain !== 5 && body.sourceDomain !== 6) || !body.txHash)
+  if (!body || (body.sourceDomain !== 5 && body.sourceDomain !== 6) || typeof body.txHash !== "string" || body.txHash.length > 128)
     return jsonError("Send sourceDomain (5 Solana devnet, 6 Base Sepolia) and txHash.", 400);
   const txHash = body.txHash.trim();
   const hashOk =
@@ -70,7 +89,7 @@ export async function POST(req: Request) {
   try {
     const res = await fetch(
       `${IRIS}/v2/messages/${body.sourceDomain}?transactionHash=${encodeURIComponent(txHash)}`,
-      { headers: { accept: "application/json" } },
+      { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) },
     );
     if (res.status === 404)
       return Response.json({ ok: true, status: "pending", detail: "Circle has not seen this burn yet. Keep checking." });
@@ -119,10 +138,7 @@ export async function POST(req: Request) {
           status: "already-credited",
           detail: "This mint already settled into its pool or fallback. It cannot credit twice.",
         });
-      return jsonError(
-        `The adapter refused this mint: ${plainChainError(err)}`,
-        422,
-      );
+      return jsonError(adapterError(err), 422);
     }
     const assembled = addResourceLeeway(
       S.rpc.assembleTransaction(tx, sim),
@@ -134,15 +150,24 @@ export async function POST(req: Request) {
       return jsonError("Stellar rejected the relay transaction. Try again.", 502);
     for (let i = 0; i < 30; i++) {
       const got = await rpc.getTransaction(sent.hash);
-      if (got.status === "SUCCESS")
+      if (got.status === "SUCCESS") {
+        // execute returns the amount either way; the event says
+        // whether it credited the pool or fell back to the fallback
+        // address because the bill had closed. Say which, honestly.
+        const topics = JSON.stringify(got.events ?? {});
+        const fellBack = topics.includes("cctp_fallback");
         return Response.json({
           ok: true,
-          status: "complete",
+          status: fellBack ? "fallback" : "complete",
           stellarTxHash: sent.hash,
           creditedStroops: got.returnValue
             ? String(S.scValToNative(got.returnValue))
             : undefined,
+          detail: fellBack
+            ? "The bill had closed, so the mint went to the fallback address in your hook data, not the pool."
+            : "Credited on Stellar.",
         });
+      }
       if (got.status === "FAILED")
         return jsonError("The relay transaction failed on-chain. The mint is still retryable.", 502);
       await new Promise((r) => setTimeout(r, 2000));
@@ -153,10 +178,7 @@ export async function POST(req: Request) {
       stellarTxHash: sent.hash,
       detail: "Submitted to Stellar, still confirming. Check the pool page.",
     });
-  } catch (e) {
-    return jsonError(
-      e instanceof Error ? e.message : "Relay failed. The mint is still retryable.",
-      502,
-    );
+  } catch {
+    return jsonError("Relay failed. The mint is still retryable.", 502);
   }
 }

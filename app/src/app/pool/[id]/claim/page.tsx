@@ -11,7 +11,7 @@ import {
   faShieldHalved,
   faPlug,
 } from "@fortawesome/free-solid-svg-icons";
-import { Pool, fetchPool, fmtUsdc, poolHref, shortAddress } from "@/lib/cuota";
+import { EXPLORER_TX, Pool, fetchPool, fetchPoolEvents, fmtUsdc, poolHref, poolPhase, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import {
   BeneficiarySetup,
@@ -38,6 +38,7 @@ export default function ClaimPage({
   const [demoKey, setDemoKey] = useState("");
   const [fieldErr, setFieldErr] = useState<string | null>(null);
   const [setup, setSetup] = useState<BeneficiarySetup | null>(null);
+  const [claimTx, setClaimTx] = useState<string | null>(null);
   const [txState, setTxState] = useState<TxState>({ phase: "idle" });
   const busy = txState.phase === "pending";
 
@@ -55,6 +56,22 @@ export default function ClaimPage({
       else setPoolError(res.detail);
     });
   }, [id, isDemo]);
+
+  const phase = pool ? poolPhase(pool) : null;
+  const claimClosed =
+    phase === "claimed" || phase === "cancelled" || phase === "missed" || phase === "open";
+
+  useEffect(() => {
+    if (!pool || phase !== "claimed") return;
+    let live = true;
+    fetchPoolEvents(Number(pool.id), pool.createdAt, pool.contractId)
+      .then((events) => {
+        const claim = events.find((e) => e.kind === "claim");
+        if (live && claim) setClaimTx(claim.txHash);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [pool, phase]);
 
   const isBeneficiary = Boolean(
     pool && signer && signer.address === pool.beneficiary,
@@ -200,7 +217,7 @@ export default function ClaimPage({
             {pool.title}: {fmtUsdc(pool.raisedUsdc)} of{" "}
             {fmtUsdc(pool.targetUsdc)} USDC collected, payable to{" "}
             <span className="mono">{shortAddress(pool.beneficiary)}</span>.
-            {pool.claimed && " This bill has already been claimed."}
+            {pool.claimed && " This bill has already been claimed, the code is single-use."}{pool.cancelled && " This bill was cancelled."}{!pool.claimed && !pool.cancelled && pool.raisedUsdc < pool.targetUsdc && " The target is not reached yet, so there is nothing to claim."}
           </p>
         )}
         {poolError && (
@@ -212,6 +229,44 @@ export default function ClaimPage({
 
       <div className="claim-layout">
         <div>
+          {pool && claimClosed ? (
+            <section className="form-card" aria-label="Claim status">
+              <h2 className="serif" style={{ fontSize: 26, marginTop: 0 }}>
+                {phase === "claimed"
+                  ? "Paid. This bill is settled."
+                  : phase === "cancelled"
+                    ? "Cancelled. Nothing to claim."
+                    : phase === "missed"
+                      ? "Target missed. Nothing to claim."
+                      : "Not claimable yet."}
+              </h2>
+              <p className="muted">
+                {phase === "claimed"
+                  ? `${pool.supportsExcessRefund ? fmtUsdc(pool.targetUsdc) : fmtUsdc(pool.raisedUsdc)} USDC went to the named beneficiary ${shortAddress(pool.beneficiary)}, fee sponsored. The claim code was single-use and is now spent.`
+                  : phase === "cancelled"
+                    ? "The organiser cancelled this bill before the target. Every contribution refunds to its sender from the bill page."
+                    : phase === "missed"
+                      ? "The deadline passed below target, so the beneficiary claim never opened. Every contribution refunds to its sender from the bill page."
+                      : `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. The claim opens when the target is reached.`}
+              </p>
+              {phase === "claimed" && claimTx && (
+                <p>
+                  Claim transaction:{" "}
+                  <a href={`${EXPLORER_TX}/${claimTx}`} target="_blank" rel="noreferrer" className="mono">
+                    {claimTx.slice(0, 10)}…
+                  </a>
+                </p>
+              )}
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
+                <Link className="btn btn-primary" href={poolHref(pool, "/receipt")}>
+                  View receipt
+                </Link>
+                <Link className="btn btn-quiet" href={poolHref(pool)}>
+                  Back to the bill
+                </Link>
+              </div>
+            </section>
+          ) : (
           <form className="form-card" onSubmit={onClaim} noValidate>
             <><p className="hint" style={{ marginTop: 0 }}>Claiming is the one flow that must be signed by a specific account: the named beneficiary. Your one site-wide connection is used here too, it just has to be that account.</p><WalletPicker role="Claiming" /></>
             {pool && signer && !isBeneficiary && (
@@ -271,7 +326,7 @@ export default function ClaimPage({
                 <button
                   type="button"
                   className="btn btn-quiet"
-                  disabled={busy || isDemo || !signer}
+                  disabled={busy || isDemo || !signer || pool?.claimed || pool?.cancelled}
                   onClick={onOnboard}
                 >
                   <FontAwesomeIcon icon={faPlug} aria-hidden="true" />
@@ -283,7 +338,7 @@ export default function ClaimPage({
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={busy || isDemo || !signer}
+                disabled={busy || isDemo || !signer || pool?.claimed || pool?.cancelled || (pool ? pool.raisedUsdc < pool.targetUsdc : false)}
                 style={{ flex: 1 }}
               >
                 <FontAwesomeIcon icon={faKey} aria-hidden="true" />
@@ -302,6 +357,7 @@ export default function ClaimPage({
             )}
             <TxStatus state={txState} />
           </form>
+          )}
 
           <details className="advanced-demo">
             <summary>Testing with a beneficiary demo wallet?</summary>

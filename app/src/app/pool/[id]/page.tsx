@@ -30,10 +30,14 @@ export async function generateMetadata({
   const { id } = await params;
   const { c } = await searchParams;
   if (id === "demo") {
+    const title = "Demo bill: Mama's hospital bill, Ward 4 | Cuota";
+    const description =
+      "Sample Cuota bill. Anyone with the link can pay their share; the organiser cannot touch the money.";
     return {
-      title: "Demo bill: Mama's hospital bill, Ward 4 | Cuota",
-      description:
-        "Sample Cuota bill. Anyone with the link can pay their share; the organiser cannot touch the money.",
+      title,
+      description,
+      openGraph: { type: "website", siteName: "Cuota", title, description, url: "/pool/demo", images: ["/opengraph-image"] },
+      twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
     };
   }
   const result = await fetchPool(id, c);
@@ -49,11 +53,12 @@ export async function generateMetadata({
         : phase === "claimable"
           ? `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Deadline passed with the target reached; the beneficiary claim is open.`
           : `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Contributions are closed and every share refunds to its sender.`;
+  const url = `/pool/${id}${c ? `?c=${c}` : ""}`;
   return {
     title,
     description,
-    openGraph: { type: "website", siteName: "Cuota", title, description },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { type: "website", siteName: "Cuota", title, description, url, images: ["/opengraph-image"] },
+    twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
   };
 }
 
@@ -146,7 +151,7 @@ export default async function PoolPage({
       <BillNavigation id={id} contractTag={pool.contractTag} />
       {pool.legacy && (
         <p className="state-card" role="note" style={{ marginBottom: 18 }}>
-          This bill lives on an earlier Cuota contract ({pool.contractLabel.toLowerCase()}).
+          This bill lives on the {pool.contractLabel.toLowerCase()}.
           It keeps its original terms:{" "}
           {pool.supportsExcessRefund
             ? "excess refunds apply."
@@ -165,7 +170,7 @@ export default async function PoolPage({
         </div>
         <div className="pool-side">
           {contributionsOpen(pool) ? (
-            <ContributeForm pool={pool} cover={cover} />
+            <ContributeForm pool={pool} cover={pool.supportsCover ? cover : undefined} />
           ) : (
             <SettlementPanel pool={pool} />
           )}

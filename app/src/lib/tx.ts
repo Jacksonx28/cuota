@@ -177,6 +177,17 @@ export async function contribute(
   ], contractId);
 }
 
+/** Contract caps cover names at 40 bytes, not chars. */
+function truncateUtf8(text: string, maxBytes: number): string {
+  const enc = new TextEncoder();
+  let out = "";
+  for (const ch of text) {
+    if (enc.encode(out + ch).length > maxBytes) break;
+    out += ch;
+  }
+  return out;
+}
+
 export async function contributeFor(
   signer: Signer,
   poolId: string,
@@ -190,7 +201,7 @@ export async function contributeFor(
     S.nativeToScVal(BigInt(poolId), { type: "u64" }),
     new S.Address(signer.address).toScVal(),
     new S.Address(coveredFor).toScVal(),
-    S.nativeToScVal(coveredName.slice(0, 40), { type: "string" }),
+    S.nativeToScVal(truncateUtf8(coveredName.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ""), 40), { type: "string" }),
     S.nativeToScVal(toBaseUnits(amount), { type: "i128" }),
   ], contractId);
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Bill } from "@/components/Bill";
 import { BillNavigation } from "@/components/BillNavigation";
@@ -19,6 +20,29 @@ import { ReceiptList } from "@/components/TxReceipts";
 import { PoolActions } from "@/components/PoolActions";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ c?: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { c } = await searchParams;
+  const result = id === "demo" ? null : await fetchPool(id, c);
+  const title = result?.ok ? `Receipt: ${result.pool.title} | Cuota` : "Cuota receipt";
+  const description = result?.ok
+    ? `${fmtUsdc(result.pool.raisedUsdc)} of ${fmtUsdc(result.pool.targetUsdc)} USDC. Every share, accounted for on Stellar.`
+    : "Every share, accounted for on Stellar.";
+  const url = `/pool/${id}/receipt${c ? `?c=${c}` : ""}`;
+  return {
+    title,
+    description,
+    openGraph: { type: "website", siteName: "Cuota", title, description, url, images: ["/opengraph-image"] },
+    twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
+  };
+}
 
 export default async function ReceiptPage({
   params,

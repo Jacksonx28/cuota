@@ -8,12 +8,12 @@
  */
 
 export const RPC_URL =
-  process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org";
+  process.env.NEXT_PUBLIC_RPC_URL || "https://soroban-testnet.stellar.org";
 export const HORIZON_URL =
-  process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org";
+  process.env.NEXT_PUBLIC_HORIZON_URL || "https://horizon-testnet.stellar.org";
 /** Deployed testnet contract (Phase 1 proof); env can override. */
 export const CONTRACT_ID =
-  process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
+  process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ||
   "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E";
 /**
  * Every Cuota contract generation still holding user bills. Redeploys
@@ -35,6 +35,9 @@ export interface KnownContract {
   supportsCctp: boolean;
 }
 
+// Note CAEL supportsCctp is false on purpose: its paired adapter is
+// superseded and the relayer only credits current-contract pools, so
+// enabling the CCTP panel there would credit the wrong contract.
 export const KNOWN_CONTRACTS: KnownContract[] = [
   { id: CONTRACT_ID, tag: "ccd3zv", label: "Current contract", legacy: false, supportsCover: true, supportsCancelExit: true, supportsRotate: true, supportsExcessRefund: true, supportsCctp: true },
   { id: "CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B", tag: "caeluoya", label: "Earlier contract (before excess refunds)", legacy: true, supportsCover: true, supportsCancelExit: true, supportsRotate: true, supportsExcessRefund: false, supportsCctp: false },
@@ -47,11 +50,9 @@ export const KNOWN_CONTRACTS: KnownContract[] = [
 export function contractByTag(tag?: string | null): KnownContract | null {
   if (!tag) return null;
   const t = tag.toLowerCase();
-  return (
-    KNOWN_CONTRACTS.find(
-      (c) => c.tag === t || c.id.toLowerCase() === t || c.id.toLowerCase().startsWith(t),
-    ) ?? null
-  );
+  // Exact tag or full id only: prefix matching resolves ambiguous
+  // tags to the wrong generation.
+  return KNOWN_CONTRACTS.find((c) => c.tag === t || c.id.toLowerCase() === t) ?? null;
 }
 
 export function contractById(id?: string | null): KnownContract {
@@ -74,10 +75,10 @@ export function poolHref(
 
 /** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
 export const TOKEN_ID =
-  process.env.NEXT_PUBLIC_TOKEN_ID ??
+  process.env.NEXT_PUBLIC_TOKEN_ID ||
   "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK";
 export const CCTP_ADAPTER_ID =
-  process.env.NEXT_PUBLIC_CCTP_ADAPTER_ID ?? "CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS";
+  process.env.NEXT_PUBLIC_CCTP_ADAPTER_ID || "CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS";
 /** Circle USDC SAC on Stellar testnet: the only token CCTP mints into. */
 export const CIRCLE_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const CIRCLE_USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
@@ -550,9 +551,22 @@ export async function fetchPoolEvents(
     const to = Math.min(from + WINDOW, latest.sequence + 1);
     let res;
     try {
-      res = await rpcRead("getEvents window", () =>
-        server.getEvents({ startLedger: from, endLedger: to, filters, limit: 200 }),
-      );
+      // Page with cursors: a busy pool can exceed 200 events per window.
+      const pages: Awaited<ReturnType<typeof server.getEvents>>[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 10; page++) {
+        const r = await rpcRead("getEvents window", () =>
+          server.getEvents(
+            cursor
+              ? { cursor, filters, limit: 200 }
+              : { startLedger: from, endLedger: to, filters, limit: 200 },
+          ),
+        );
+        pages.push(r);
+        if (r.events.length < 200 || !r.cursor) break;
+        cursor = r.cursor;
+      }
+      res = { events: pages.flatMap((r) => r.events) };
     } catch (err) {
       const floor = retentionFloorFromError(err);
       if (floor === null || floor <= from) throw err;
@@ -585,7 +599,11 @@ export async function fetchPoolEvents(
               typeof value[2] === "bigint"
               ? Number(value[2]) / 10_000_000
               : undefined
-            : typeof second === "bigint"
+            : // Only kinds whose second value is truly an amount.
+              // withdraw_request carries a timestamp there; rendering
+              // it as USDC put a false amount on receipts.
+              ["contribute", "match", "claim", "refund", "match_refund", "withdraw", "excess_refund", "cctp_contribute"].includes(kind) &&
+              typeof second === "bigint"
               ? Number(second) / 10_000_000
               : undefined,
         txHash: ev.txHash,

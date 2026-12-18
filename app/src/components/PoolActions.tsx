@@ -184,7 +184,7 @@ export function PoolActions({ pool }: { pool: Pool }) {
                 </li>
               );
             })}
-            {pool.matching && !pool.matching.unlocked && (
+            {pool.matching && (pool.cancelled || !pool.matching.unlocked) && (
               <li>
                 <span className="who">
                   Matcher <span className="mono">{shortAddress(pool.matching.matcher)}</span>

@@ -72,6 +72,10 @@ export function CctpPanel({ pool }: { pool: Pool }) {
       };
       if (!res.ok || !body.ok) {
         setRelayState(body.error ?? "Relay failed. The mint is still retryable.");
+      } else if (body.status === "fallback") {
+        setRelayState(
+          `The bill had closed, so the mint went to your fallback address, not the pool. Transaction ${body.stellarTxHash}.`,
+        );
       } else if (body.status === "complete") {
         setRelayState(
           `Credited on Stellar. Transaction ${body.stellarTxHash}. Refresh the bill to see your line.`,

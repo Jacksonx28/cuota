@@ -5,7 +5,7 @@
  * - DEMO_ISSUER_SECRET: issuer of the test USDC-like asset (testnet only).
  */
 
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import * as S from "@stellar/stellar-sdk";
 import { CIRCLE_USDC_ISSUER, CIRCLE_USDC_SAC, CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL, HORIZON_URL, TOKEN_ID, isKnownContractId, normalizeClaimCode } from "@/lib/cuota";
 
@@ -14,12 +14,14 @@ export const horizon = new S.Horizon.Server(HORIZON_URL);
 
 export function sponsorKeypair(): S.Keypair | null {
   const secret = process.env.SPONSOR_SECRET;
-  return secret ? S.Keypair.fromSecret(secret) : null;
+  if (!secret) return null;
+  try { return S.Keypair.fromSecret(secret); } catch { return null; }
 }
 
 export function issuerKeypair(): S.Keypair | null {
   const secret = process.env.DEMO_ISSUER_SECRET;
-  return secret ? S.Keypair.fromSecret(secret) : null;
+  if (!secret) return null;
+  try { return S.Keypair.fromSecret(secret); } catch { return null; }
 }
 
 export function testAsset(): S.Asset | null {
@@ -34,7 +36,9 @@ export interface RawPool {
   claimHashHex: string;
   target: bigint;
   totalContributed: bigint;
+  effectiveTotal: bigint;
   claimed: boolean;
+  cancelled: boolean;
 }
 
 export async function readPool(
@@ -69,7 +73,11 @@ export async function readPool(
       : Buffer.from(hash as Uint8Array).toString("hex"),
     target: BigInt(raw.target as bigint),
     totalContributed: BigInt(raw.total_contributed as bigint),
+    effectiveTotal:
+      BigInt(raw.total_contributed as bigint) +
+      (raw.match_unlocked === true ? BigInt((raw.match_amount as bigint) ?? 0n) : 0n),
     claimed: raw.claimed === true,
+    cancelled: raw.cancelled === true,
   };
 }
 
@@ -80,14 +88,33 @@ export function assetForPoolToken(token: string): S.Asset | null {
 }
 
 export function claimCodeMatches(pool: RawPool, claimCode: string): boolean {
-  const digest = createHash("sha256").update(normalizeClaimCode(claimCode), "utf8").digest("hex");
-  return digest === pool.claimHashHex;
+  if (typeof claimCode !== "string" || claimCode.length > 64) return false;
+  const digest = createHash("sha256").update(normalizeClaimCode(claimCode), "utf8").digest();
+  const expected = Buffer.from(pool.claimHashHex, "hex");
+  return digest.length === expected.length && timingSafeEqual(digest, expected);
+}
+
+/** Shared POST body guards: JSON only, bounded fields, integer pool ids. */
+export function isJsonRequest(req: Request): boolean {
+  return (req.headers.get("content-type") ?? "").toLowerCase().includes("application/json");
+}
+export function validPoolId(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 1_000_000_000;
+}
+export function validClaimCode(v: unknown): v is string {
+  return typeof v === "string" && v.length >= 1 && v.length <= 64;
+}
+export function validXdr(v: unknown): v is string {
+  return typeof v === "string" && v.length >= 1 && v.length <= 100_000;
 }
 
 /** In-memory rate limit, per route + caller. Resets on server restart. */
 const buckets = new Map<string, number[]>();
 export function rateLimited(key: string, limit: number, windowMs = 60_000): boolean {
   const now = Date.now();
+  if (buckets.size > 5000) {
+    for (const [k, v] of buckets) if (v.every((t) => now - t >= windowMs)) buckets.delete(k);
+  }
   const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
   if (hits.length >= limit) {
     buckets.set(key, hits);
@@ -100,10 +127,14 @@ export function rateLimited(key: string, limit: number, windowMs = 60_000): bool
 
 export function callerKey(req: Request, route: string): string {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ??
+    req.headers.get("x-real-ip")?.trim() ??
+    req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ??
+    "local";
   return `${route}:${ip}`;
 }
 
 export function jsonError(error: string, status: number): Response {
-  return Response.json({ ok: false, error }, { status });
+  const headers = status === 429 ? { "retry-after": "60" } : undefined;
+  return Response.json({ ok: false, error }, { status, headers });
 }

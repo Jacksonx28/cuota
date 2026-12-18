@@ -10,6 +10,7 @@ import { NETWORK_PASSPHRASE } from "@/lib/cuota";
 import {
   callerKey,
   horizon,
+  isJsonRequest,
   issuerKeypair,
   jsonError,
   rateLimited,
@@ -19,6 +20,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  if (!isJsonRequest(req)) return jsonError("Send JSON.", 415);
   if (rateLimited(callerKey(req, "demo-fund"), 20))
     return jsonError("Too many demo funding requests. Wait a minute.", 429);
   const issuer = issuerKeypair();
@@ -26,8 +28,8 @@ export async function POST(req: Request) {
   if (!issuer || !asset)
     return jsonError("Demo funding is not configured on this server.", 503);
 
-  const body = (await req.json().catch(() => null)) as { address?: string } | null;
-  const address = body?.address ?? "";
+  const body = (await req.json().catch(() => null)) as { address?: unknown } | null;
+  const address = typeof body?.address === "string" ? body.address : "";
   if (!S.StrKey.isValidEd25519PublicKey(address))
     return jsonError("Send a valid Stellar account address.", 400);
   if (rateLimited(`demo-fund-addr:${address}`, 6))
@@ -35,7 +37,11 @@ export async function POST(req: Request) {
 
   let account = await horizon.loadAccount(address).catch(() => null);
   if (!account) {
-    const fb = await fetch(`https://friendbot.stellar.org/?addr=${address}`);
+    const fb = await fetch(`https://friendbot.stellar.org/?addr=${address}`, {
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    if (!fb)
+      return jsonError("Friendbot could not be reached. Try again shortly.", 502);
     if (!fb.ok)
       return jsonError("Friendbot could not fund that account. Try again shortly.", 502);
     account = await horizon.loadAccount(address).catch(() => null);
@@ -53,26 +59,27 @@ export async function POST(req: Request) {
       address,
     });
   }
-  if (Number(line.balance) >= 100) {
+  const balance = Number(line.balance);
+  if (balance >= 500) {
     return Response.json({ ok: true, address, balance: line.balance, toppedUp: false });
   }
-
-  const issuerAccount = await horizon.loadAccount(issuer.publicKey());
-  const tx = new S.TransactionBuilder(issuerAccount, {
-    fee: "10000",
-    networkPassphrase: NETWORK_PASSPHRASE,
-  })
-    .addOperation(
-      S.Operation.payment({ destination: address, asset, amount: "500" }),
-    )
-    .setTimeout(180)
-    .build();
-  tx.sign(issuer);
+  // Top up to exactly 500, never a flat 500 on top of an existing balance.
+  const amount = (500 - balance).toFixed(7);
   try {
+    const issuerAccount = await horizon.loadAccount(issuer.publicKey());
+    const tx = new S.TransactionBuilder(issuerAccount, {
+      fee: "10000",
+      networkPassphrase: NETWORK_PASSPHRASE,
+    })
+      .addOperation(
+        S.Operation.payment({ destination: address, asset, amount }),
+      )
+      .setTimeout(180)
+      .build();
+    tx.sign(issuer);
     const res = await horizon.submitTransaction(tx);
     return Response.json({ ok: true, address, txHash: res.hash, toppedUp: true });
-  } catch (e) {
-    const detail = e instanceof Error ? e.message : "Issuer payment failed.";
-    return jsonError(`Demo funding failed on-chain: ${detail}`, 502);
+  } catch {
+    return jsonError("Demo funding failed on-chain. Try again shortly.", 502);
   }
 }

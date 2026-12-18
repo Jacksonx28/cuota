@@ -1,0 +1,157 @@
+{
+  "network": "testnet",
+  "feature": "backend-backtest",
+  "startedAt": "2026-12-18T13:47:18.020Z",
+  "site": "https://getcuota.vercel.app",
+  "contract": "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E",
+  "rows": [
+    {
+      "name": "demo fund via live API x5 fresh wallets",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "create pool",
+      "ok": true,
+      "detail": "pool 3 0792adc2d030a75cfab84354fc9c58d305bd3d9d5d86fa9a829fe476bc61054c"
+    },
+    {
+      "name": "fund match 40 unlock at 60",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "contribute 30",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cover 30 + match unlock = 100 effective",
+      "ok": true,
+      "detail": "eff 100"
+    },
+    {
+      "name": "overfund to 120",
+      "ok": true,
+      "detail": "eff 120"
+    },
+    {
+      "name": "rotate claim code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sponsor onboard GET",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sponsor onboard rejects old code after rotate",
+      "ok": true,
+      "detail": "status 403"
+    },
+    {
+      "name": "sponsor onboard zero-XLM beneficiary",
+      "ok": true,
+      "detail": "{\"ok\":true,\"txHash\":\"aec07b0ae43ad038ac6d2079b71edc6c0faa618116b0743de32ccbc3057ca4f7\",\"beneficiary\":\"GCRNSE54U6PVADMNLV"
+    },
+    {
+      "name": "beneficiary at 0 XLM pre-claim",
+      "ok": true,
+      "detail": "xlm 0"
+    },
+    {
+      "name": "sponsor claim fee-bump",
+      "ok": true,
+      "detail": "{\"ok\":true,\"txHash\":\"a95edfe3a07620274cd66a70a1ca24b07deb204d75611111cc4cece0be9229da\",\"beneficiary\":\"GCRNSE54U6PVADMNLV"
+    },
+    {
+      "name": "beneficiary received exactly target 100, still 0 XLM",
+      "ok": true,
+      "detail": "usdc 100 xlm 0"
+    },
+    {
+      "name": "excess refunds sum to 20 pro-rata",
+      "ok": true,
+      "detail": "sum 20 alice 8.3333333 bob 5 matcher 6.6666667"
+    },
+    {
+      "name": "excess refund idempotent (0)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "alice balance rose by excess share",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "missed pool setup",
+      "ok": true,
+      "detail": "pool 4 waiting for deadline"
+    },
+    {
+      "name": "missed refund 10 triggered by third party",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "refund idempotent (0)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "match refund 10",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel then refund 15",
+      "ok": true,
+      "detail": "pool 5"
+    },
+    {
+      "name": "withdrawal after vote waiver 10",
+      "ok": true,
+      "detail": "pool 6"
+    }
+  ],
+  "txs": {
+    "createA": "0792adc2d030a75cfab84354fc9c58d305bd3d9d5d86fa9a829fe476bc61054c",
+    "matchA": "4e5b68764168caaafc42dc49f548781fb13cf7ca04884cf9906e55ca03c73c75",
+    "contribAlice": "09b02ef8367f42d8a1e1f5b179522b4bb7220cc26d5bbd2cd73ac4af48eada47",
+    "coverBob": "282e0227b1bec3f9175339a96dc11b1e0e392ed8b604360eec2facabf320c055",
+    "contribExcess": "ba414dc3ad96291e248b78db1cfb46b5d234d0dac3e6d2050afd3df42a825267",
+    "rotate": "b94ff985867fa434b20af115812ca74ec0ffb01d2d5c3c610f8bce0c5960e453",
+    "onboard": "aec07b0ae43ad038ac6d2079b71edc6c0faa618116b0743de32ccbc3057ca4f7",
+    "claim": "a95edfe3a07620274cd66a70a1ca24b07deb204d75611111cc4cece0be9229da",
+    "excessAlice": "6364f0d6c6cc551a931dde2584839b95bee6084a1573b0f197270c7d1cb9409f",
+    "excessBob": "02d6e0bef566ffcd5e517135ef7a855d90dc471a2842d830d96e7a42bc440e14",
+    "excessMatcher": "8fa3f4d72e71b6b8ee059b1cbaa06fb6ba1d12d80c8829d1d462d4716d00409e",
+    "createB": "d1576c665f16c5652a8538bb3697a4e0f46e4b4a8d1ed28445dde2fc23e8a7a7",
+    "matchB": "fc72c1a91d5c29678206ab9861539d3b5c313bd076b7fc7b9ec4438e44915a32",
+    "contribB": "65ff0bbe128204a462b3e0dca5cb186f093cd6c874de54112561bdc7bcb18e9f",
+    "refundB": "de0c7cb5ec005f8a84ee62a14fc4cfcb4dda38768678cb01af40c0f66e1c89f9",
+    "matchRefundB": "4f48dfc6ec33afcfb225c83ca8c42cf6f081f44cbd8bccb46c86792640d6ae15",
+    "createC": "e7600ac99e8917b1c207d7fffb2f2524f64b1d368dd2d2a2817de7e9ec95c4f5",
+    "contribC": "e8736f975b4310d7f5a46c790c8f758f61bf400fe0d85d371553ff39e11cae8b",
+    "cancelC": "52c05c5284d44c6d94945312e05eb63b8d332f06afe0dc0b83f353cefc16c80b",
+    "refundC": "beb3173099b1b52d019753abba54cbfd0ce97d2d09356e6d021a9893911a8622",
+    "createD": "def0778d76fe19d648f3a1637d663ee914026f2e8115db83e806b8b42ebb502c",
+    "contribD1": "e2e83e58f76ca6617f40de275780606e7d5cce144eeacfad61f191ea55f05f67",
+    "contribD2": "1448973fd11cb646ca44fe8f784f8ed047fd918f0183bd464ead702b14c69192",
+    "reqWithdraw": "a57c5827abf43baa228a338258928e053e64020c779d60b250a696389fb02a7b",
+    "approveWithdraw": "8ac8289e144c633a8d9aebfba8c97273c12681024a1a488f6b0217550dd00d52",
+    "withdraw": "accd3cd3cdd2fd1e0727d65ed3f5e5cd5e5e0f94d34b9f2e5157648cfaa1be83"
+  },
+  "wallets": {
+    "organizer": "GCDEOJ7ZXW2ZPSFWRI2S7AV3BPCVGT4NP63B4VHHHAG6VAPUJFO3D42N",
+    "alice": "GCKQ27FBLZYIHDRW7YR6RPLTXNRAUW2XRDMT7ZQZUTF6CX3NH344G463",
+    "bob": "GAUSYNL52FOVWSL6ZPRU2EEFAXFKRXXVWMS5AVV4D5MIMCQ3TKY4O7SQ",
+    "matcher": "GCBCP2CWKUHOITXDYIU66RSSCSYJXZGA4ZZ6DW2MKFZNVDMM2USWDNQC",
+    "beneficiary": "GCRNSE54U6PVADMNLV2X43ARI3O47PRD5B4O27QQSZUZ3O6QHN3GRDER",
+    "carol": "GDNV4FAVKJTCRNQWF24I6MIQOGMULI2LCEEJXYEV2LPIQJ374LXBNEBO"
+  },
+  "finishedAt": "2026-12-18T13:52:04.679Z",
+  "failures": 0
+}

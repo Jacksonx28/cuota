@@ -22,16 +22,21 @@
 
 import * as S from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE } from "@/lib/cuota";
+import { isKnownContractId } from "@/lib/cuota";
 import {
   callerKey,
   claimCodeMatches,
   horizon,
+  isJsonRequest,
   issuerKeypair,
   jsonError,
   rateLimited,
   readPool,
   assetForPoolToken,
   sponsorKeypair,
+  validClaimCode,
+  validPoolId,
+  validXdr,
 } from "@/lib/server/stellar";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +56,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!isJsonRequest(req)) return jsonError("Send JSON.", 415);
   if (rateLimited(callerKey(req, "onboard"), 10))
     return jsonError("Too many onboarding attempts. Wait a minute and try again.", 429);
   const sponsor = sponsorKeypair();
@@ -63,8 +69,10 @@ export async function POST(req: Request) {
     signedXdr?: string;
     contractId?: string;
   } | null;
-  if (!body || typeof body.poolId !== "number" || !body.claimCode || !body.signedXdr)
+  if (!body || !validPoolId(body.poolId) || !validClaimCode(body.claimCode) || !validXdr(body.signedXdr))
     return jsonError("Send poolId, claimCode, and the beneficiary-signed transaction.", 400);
+  if (body.contractId !== undefined && (typeof body.contractId !== "string" || !isKnownContractId(body.contractId)))
+    return jsonError("Refused: unknown contract.", 403);
 
   const pool = await readPool(body.poolId, body.contractId).catch(() => null);
   if (!pool) return jsonError("No bill with this id on the contract.", 404);
@@ -73,6 +81,12 @@ export async function POST(req: Request) {
     return jsonError("This bill's token is not one Cuota can sponsor a trustline for.", 400);
   if (!claimCodeMatches(pool, body.claimCode))
     return jsonError("That claim code does not match this bill.", 403);
+  if (pool.claimed)
+    return jsonError("This bill has already been claimed. The claim code is single-use.", 409);
+  if (pool.cancelled)
+    return jsonError("This bill was cancelled. Contributors can take refunds instead.", 409);
+  if (pool.effectiveTotal < pool.target)
+    return jsonError("This bill has not reached its target yet. Setup opens once it is claimable.", 409);
 
   // Already ready? Say so instead of failing on a duplicate trustline.
   const existing = await horizon.loadAccount(pool.beneficiary).catch(() => null);
@@ -81,8 +95,6 @@ export async function POST(req: Request) {
   );
   if (hasTrustline)
     return Response.json({ ok: true, alreadyOnboarded: true, beneficiary: pool.beneficiary });
-  if (pool.claimed)
-    return jsonError("This bill has already been claimed. The claim code is single-use.", 409);
 
   let tx: S.Transaction;
   try {
@@ -126,8 +138,14 @@ export async function POST(req: Request) {
     isBegin(ops[0]) &&
     isTrustline(ops[1]) &&
     isEnd(ops[2]);
+  // Fee cap: tx source is the sponsor, so the declared fee is sponsor
+  // money. The client builds 10,000 stroops; anything far above is abuse.
+  if (BigInt(tx.fee) > 100_000n)
+    return jsonError("Refused: that setup transaction declares an unreasonable network fee.", 403);
   const valid =
-    tx.source === sponsor.publicKey() && (validNewAccount || validExistingAccount);
+    tx.source === sponsor.publicKey() &&
+    (!ops[0].source || ops[0].source === sponsor.publicKey()) &&
+    (validNewAccount || validExistingAccount);
   if (!valid)
     return jsonError(
       "Refused: that is not exactly the sponsored setup transaction for this bill's beneficiary.",
@@ -145,9 +163,7 @@ export async function POST(req: Request) {
   try {
     const res = await horizon.submitTransaction(tx);
     return Response.json({ ok: true, txHash: res.hash, beneficiary: pool.beneficiary });
-  } catch (e) {
-    const detail =
-      e instanceof Error ? e.message : "Horizon rejected the onboarding transaction.";
-    return jsonError(`Onboarding failed on-chain: ${detail}`, 502);
+  } catch {
+    return jsonError("Onboarding failed on-chain. Check the bill and try again.", 502);
   }
 }

@@ -15,10 +15,14 @@ import {
   faReceipt,
 } from "@fortawesome/free-solid-svg-icons";
 
+const title = "How it works | Cuota";
+const description =
+  "Group collections for one named bill on Stellar. Immutable beneficiary, conditional matching, zero-XLM claim, refunds to original contributors if the target is missed.";
 export const metadata = {
-  title: "How it works | Cuota",
-  description:
-    "Group collections for one named bill on Stellar. Immutable beneficiary, conditional matching, zero-XLM claim, refunds to original contributors if the target is missed.",
+  title,
+  description,
+  openGraph: { type: "website", siteName: "Cuota", title, description, url: "/how-it-works", images: ["/opengraph-image"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
 };
 
 const steps = [

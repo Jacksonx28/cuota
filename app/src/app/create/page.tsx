@@ -253,7 +253,8 @@ export default function CreatePage() {
                 id="title"
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => setTitle(e.target.value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, 80))}
+                maxLength={80}
                 placeholder="School fees for Ada, second term"
                 aria-describedby={`title-hint${errors.title ? " title-error" : ""}`}
                 aria-invalid={Boolean(errors.title)}

@@ -20,7 +20,7 @@ export function shareableReceipt(data: ReceiptData, masks: ReceiptMask[], names:
 export function receiptText(r:SharedReceipt) {
   return ["CUOTA",r.demo?"SAMPLE · NOT A TRANSACTION":"STELLAR TESTNET · NO CASH VALUE",r.subtitle,r.title,r.status,...r.rows.map(x=>`${x.name}: ${x.amount} USDC`),`Total: ${r.total} USDC`,r.date||"",r.transaction?`Transaction: ${r.transaction}`:"",r.masked?"Selected details hidden in this shared copy. Blockchain records remain public.":"","Every share has a purpose."].filter(Boolean).join("\n");
 }
-const escapeXml=(s:string)=>s.replace(/[<>&"']/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&apos;"}[c]!));
+const escapeXml=(s:string)=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").replace(/[<>&"']/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&apos;"}[c]!));
 const wrap=(text:string,length:number)=>{
   const lines:string[]=[];let line="";
   for(const word of text.split(/\s+/)){if((line+" "+word).length>length&&line){lines.push(line);line="";} if(word.length>length){if(line){lines.push(line);line="";}for(let i=0;i<word.length;i+=length)lines.push(word.slice(i,i+length));}else line+=(line?" ":"")+word;}
