@@ -1,8 +1,11 @@
 "use client";
 
 /**
- * Signer chooser shown on every write form: Freighter if you have it,
- * one-tap demo wallet if you do not. Anyone with the link can take part.
+ * The ONE wallet connection for the whole site. Wallet state is global
+ * (WalletProvider in the layout, persisted, silent reconnect), so every
+ * feature reads the same signer. Only the primary picker on a page shows
+ * connect buttons; secondary pickers just name the connected wallet and
+ * role, so nobody is asked to connect per feature.
  */
 
 import { useState } from "react";
@@ -13,7 +16,7 @@ import { useWallet } from "@/lib/wallet";
 import { fundDemoWallet } from "@/lib/tx";
 import { TxStatus, TxState } from "@/components/TxStatus";
 
-export function WalletPicker() {
+export function WalletPicker({ role, secondary }: { role?: string; secondary?: boolean } = {}) {
   const { signer, note, busy, connectFreighter, useDemoWallet } = useWallet();
   const [fundState, setFundState] = useState<TxState>({ phase: "idle" });
 
@@ -28,6 +31,28 @@ export function WalletPicker() {
     });
   }
 
+  if (secondary) {
+    return (
+      <div className="wallet-picker">
+        <p className="wallet-line">
+          <FontAwesomeIcon icon={faWallet} aria-hidden="true" />{" "}
+          {signer ? (
+            <>
+              {role ?? "Acting"} as {signer.mode === "demo" ? "demo wallet" : "Freighter"}{" "}
+              <span className="mono">{shortAddress(signer.address)}</span>
+              <span className="muted">Same connected wallet, no second connect needed.</span>
+            </>
+          ) : (
+            <span className="muted">
+              One wallet works for every feature on this bill. Connect once
+              in Pay your share above and it covers this too.
+            </span>
+          )}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="wallet-picker">
       {signer ? (
@@ -36,7 +61,7 @@ export function WalletPicker() {
             icon={signer.mode === "demo" ? faFlask : faWallet}
             aria-hidden="true"
           />{" "}
-          {signer.mode === "demo" ? "Demo wallet" : "Freighter"}{" "}
+          {role ? `${role} as ` : ""}{signer.mode === "demo" ? "demo wallet" : "Freighter"}{" "}
           <span className="mono">{shortAddress(signer.address)}</span>
           {signer.mode === "demo" && (
             <>

@@ -53,7 +53,7 @@ export function PoolActions({ pool }: { pool: Pool }) {
       <h2 className="serif" id="pool-actions-heading" style={{ fontSize: 26, marginBottom: 8 }}>
         {showRefunds ? "Refunds" : "Matching pledge"}
       </h2>
-      <WalletPicker />
+      <WalletPicker secondary={showMatchForm} role={showRefunds ? "Triggering refunds" : "Matching"} />
 
       {showMatchForm && (
         <form

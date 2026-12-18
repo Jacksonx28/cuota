@@ -209,7 +209,7 @@ export default function ClaimPage({
       <div className="claim-layout">
         <div>
           <form className="form-card" onSubmit={onClaim} noValidate>
-            <WalletPicker />
+            <><p className="hint" style={{ marginTop: 0 }}>Claiming is the one flow that must be signed by a specific account: the named beneficiary. Your one site-wide connection is used here too, it just has to be that account.</p><WalletPicker role="Claiming" /></>
             {pool && signer && !isBeneficiary && (
               <div className="form-error" role="alert">
                 The connected account{" "}

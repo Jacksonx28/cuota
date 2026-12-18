@@ -142,9 +142,9 @@ export function ContributeForm({
         </p>
       ) : (
         <>
-          <WalletPicker />
+          <WalletPicker role={cover ? "Covering" : "Paying"} />
           <form onSubmit={onSubmit} noValidate>
-            <div className="field"><label htmlFor="contributor-display-name">Receipt name (optional)</label><input id="contributor-display-name" value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={70} placeholder="Your name or a nickname" disabled={busy}/><p className="hint">For your receipt only. You can hide it before sharing.</p></div>
+            <div className="field"><label htmlFor="contributor-display-name">Receipt name (optional)</label><input id="contributor-display-name" type="text" autoComplete="nickname" value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={70} placeholder="Your name or a nickname" disabled={busy}/><p className="hint">For your receipt only. You can hide it before sharing.</p></div>
             <div
               className="quick-amounts"
               role="group"

@@ -195,3 +195,25 @@
   .flow2-stamp{animation:none}
   .bill-skeleton-card .sk{animation:none}
 }
+
+/* Unified form inputs (2026-12-18): every text-like input same generous
+   size. The receipt-name input had no type attribute, so the old
+   .field input[type="text"] selectors missed it and it rendered tiny.
+   16px font also stops iOS focus zoom. */
+.field input:not([type="checkbox"]):not([type="radio"]),
+.field select,
+.field textarea,
+.receipt-name-label input,
+.search-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.35;
+  border-radius: 12px;
+}
+.field textarea { min-height: 96px; }
+.receipt-name-label input { margin-top: 6px; }
