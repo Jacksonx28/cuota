@@ -219,6 +219,24 @@ refusing anything that is not exactly that claim. Pool pages carry share
 links, a QR code, WhatsApp-ready text, a beneficiary claim link, and
 per-pool Open Graph metadata.
 
+TTL keeper: Soroban entries archive when their TTL runs out, and an
+idle bill gets no writes to extend it. `scripts/ttl-keeper.mjs`
+enumerates pools across the current and every legacy contract,
+reads each entry's remaining TTL, bumps anything under 100k ledgers
+to 500k (about 29 days) with `ExtendFootprintTtl`, and attempts
+`RestoreFootprint` for anything already archived. It is idempotent
+(long-lived entries are skipped) and supports `--dry-run`. First
+real run 2026-12-18: 85 entries tracked across six generations, 45
+bumped (remaining 73k-82k to 500k ledgers), 40 skipped, none
+archived, about 191 testnet XLM in rent fees. Run weekly through
+judging; the sponsor key comes from `SPONSOR_SECRET` or
+`app/.env.local` and is never printed.
+
+```bash
+cd scripts && npm install && node ttl-keeper.mjs --dry-run
+cd scripts && node ttl-keeper.mjs
+```
+
 ## Cross-chain contributions (CCTP, testnet beta)
 
 A bill created in Circle USDC (testnet) can be paid from Base Sepolia or
