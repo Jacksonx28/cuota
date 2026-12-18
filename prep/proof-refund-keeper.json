@@ -1,0 +1,342 @@
+{
+  "network": "testnet",
+  "feature": "auto-refund-keeper",
+  "honesty": "Scripted fresh-wallet proof on Stellar testnet with our own test token. Not real users, no real money.",
+  "startedAt": "2026-12-18T21:53:38.825Z",
+  "contract": "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E",
+  "pools": {
+    "missed": {
+      "poolId": 13,
+      "deadline": 1797631109,
+      "createTx": "df6eb2db5184679d537f01ea35184836224f330b3bf0ca84095f24f046e00f25",
+      "beneficiary": "GDHPZ2SURBPJASEPPDR5UAMBW5NXY7EZSZHD3YCWNJM2VP23LGVGRHVH",
+      "contributions": [
+        {
+          "wallet": "GAQ4MRIFET4MY34XFK7BOV6AHZXRIDZT42JT34PD4VNYSBFBNG6LYBNC",
+          "amount": "10.5",
+          "tx": "7ec0b40c381e0f3deff3219915f34ec810ab8756456b7253dbef55447fb3f353",
+          "balanceAfterContribute": "489.5000000",
+          "balanceAfterKeeper": "500.0000000"
+        },
+        {
+          "wallet": "GAYTEQEFL43YNLNVJP3MYX67RPDQKLGPMWBCEXNFSGXWJBG7I6PTWDFU",
+          "amount": "20.25",
+          "tx": "c61cd5366dd5b4575322c9f9ae3f447ee7407bcfb32305b475ce9b6adb49100f",
+          "balanceAfterContribute": "479.7500000",
+          "balanceAfterKeeper": "500.0000000"
+        },
+        {
+          "wallet": "GDT3SH2N5VURDZ6EXANAE2S6N2DOHVAQ6UA7HRZ6TBFXXQAQVTEOYY5W",
+          "amount": "7.77",
+          "tx": "bb8968d6e0ba52ee5d3edd22b5c33f21c794c71040f4bbe762cf754101c6f443",
+          "balanceAfterContribute": "492.2300000",
+          "balanceAfterKeeper": "500.0000000"
+        }
+      ],
+      "matcher": {
+        "wallet": "GCU3Q77CEQZ3J75KFPW2P74IYVYAUCCKKV3QYXIFF3M22FOOCKPTLY3V",
+        "amount": "30",
+        "balanceAfterFund": "470.0000000",
+        "balanceAfterKeeper": "500.0000000"
+      }
+    },
+    "cancelled": {
+      "poolId": 14,
+      "deadline": 1797634644,
+      "createTx": "1ac8151edce04b1fda97ccdab5a24dc26e672184b3559435f719df7a3d6a74a3",
+      "beneficiary": "GCRSX37GTMWZYFROKDNZMJVM5WFQWTUTF5DLJJ6NO5SOPDXYTUJKE245",
+      "contributions": [
+        {
+          "wallet": "GAGN327OQTJAV5MIY4GGILG4YVLHIWTG7TOCC53E5DVKDBUM33N3RZMP",
+          "amount": "15",
+          "tx": "ff53e3882497ee775bf3b4fc07e4cde6a921c33a9f889f9cba9d577a6f9daebe",
+          "balanceAfterContribute": "485.0000000",
+          "balanceAfterKeeper": "500.0000000"
+        },
+        {
+          "wallet": "GCBBHM272EPXOUSOFN3Y5IYVLADGRD7K6TQSNBV42HT3TQYQFRRSQVPW",
+          "amount": "9.99",
+          "tx": "21a3a3153b4f29f727c99f6ca35c1d3cf3b3dac127cb8c2975039a57c2397d17",
+          "balanceAfterContribute": "490.0100000",
+          "balanceAfterKeeper": "500.0000000"
+        },
+        {
+          "wallet": "GBF3TMHF4AFIU4OSXT5AUAWMKI45PQ5OKHT66WXI6PRKYYU74FD3KCSA",
+          "amount": "33.33",
+          "tx": "1550d2ac591979811ca4e7b60aa61a8d5cc5f0d6606a964c978fd23068a9d542",
+          "balanceAfterContribute": "466.6700000",
+          "balanceAfterKeeper": "500.0000000"
+        }
+      ],
+      "matcher": {
+        "wallet": "GDLHC5R5TOSYU2CSITIPGDFKJPII736E6UZON6HOVMR7ATUSS4KFNTI5",
+        "amount": "25",
+        "balanceAfterFund": "475.0000000",
+        "balanceAfterKeeper": "500.0000000"
+      },
+      "cancelTx": "3a9de2bda4a1c2a84251dcb4c8d4cb68ac5f09bc703cb76462b6f5da7568e5cc"
+    },
+    "excess": {
+      "poolId": 15,
+      "deadline": 1797634676,
+      "createTx": "0d8a86c32accd6b1f37f62e6691a35c4d425a75dc623b05be19d588b3ca4aae3",
+      "beneficiary": "GAWJ36B4CULA5QLGNJER6MB5C4DAJN4QTETNMECGXAJDDM7HVQ67RPIW",
+      "contributions": [
+        {
+          "wallet": "GCES2NLQMHBFPQPHCCMIBGCHHBQRVJAU6V7CF72CGUYZH5MZQZMIDNYZ",
+          "amount": "40",
+          "tx": "ea516f38783952070251dea97957fbc8eec704e9cb6d400a210d345ffe0f4d20",
+          "balanceAfterContribute": "460.0000000",
+          "balanceAfterKeeper": "473.3333333",
+          "excessReturned": "13.3333333"
+        },
+        {
+          "wallet": "GDFYI7XFARFLRWLRYYCYSBXKWVE5RVGUNJRW57LMLP34YAYU2KZ63WP5",
+          "amount": "35",
+          "tx": "940be6afebfa09380c92551529938029966b1e8594f27c0740a08aa3c7b2600d",
+          "balanceAfterContribute": "465.0000000",
+          "balanceAfterKeeper": "476.6666667",
+          "excessReturned": "11.6666667"
+        }
+      ],
+      "claimTx": "883c1a085d066598c4b3711d4472c463a9567bc0b5f6f1b08535cea42689c641",
+      "claimedAmount": "50"
+    },
+    "open": {
+      "poolId": 16,
+      "deadline": 1797634696,
+      "createTx": "34f08dfceac6a832f267d37ca3e80acfe65501cf98ee7fcf22d4910096cad2ae",
+      "beneficiary": "GDNBH5UMA6UXDGDFUSNOYA2UDKHQFCR6ZOZIL3I2SBCB3UJPNGU5UD36",
+      "contributions": [
+        {
+          "wallet": "GAJ34MVH3QUZ3UZZU3TZWWDNEQX4MHGA6OX6IKZFXELRBP4FIHYZJOUI",
+          "amount": "12",
+          "tx": "3b5414c80982956b4eb39698f40118a6afe949d2600a141e6c5ffd75e34b4cf6",
+          "balanceAfterContribute": "488.0000000",
+          "balanceAfterKeeper": "488.0000000"
+        },
+        {
+          "wallet": "GB7SH6O5YMYEEDJL2A4A6GVA2FP4FHL7UVQHV3M4YGRDBFKTQEX263JO",
+          "amount": "8.5",
+          "tx": "ac2f1af12b62c5af778fc779df8239f88f2570dea6843179dca818b794dfb4e1",
+          "balanceAfterContribute": "491.5000000",
+          "balanceAfterKeeper": "491.5000000"
+        }
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "missed refund 10.5",
+      "ok": true,
+      "detail": "489.5000000 -> 500.0000000"
+    },
+    {
+      "name": "missed refund 20.25",
+      "ok": true,
+      "detail": "479.7500000 -> 500.0000000"
+    },
+    {
+      "name": "missed refund 7.77",
+      "ok": true,
+      "detail": "492.2300000 -> 500.0000000"
+    },
+    {
+      "name": "missed match refund 30",
+      "ok": true,
+      "detail": "500.0000000"
+    },
+    {
+      "name": "cancelled refund 15",
+      "ok": true,
+      "detail": "485.0000000 -> 500.0000000"
+    },
+    {
+      "name": "cancelled refund 9.99",
+      "ok": true,
+      "detail": "490.0100000 -> 500.0000000"
+    },
+    {
+      "name": "cancelled refund 33.33",
+      "ok": true,
+      "detail": "466.6700000 -> 500.0000000"
+    },
+    {
+      "name": "cancelled match refund 25",
+      "ok": true,
+      "detail": "500.0000000"
+    },
+    {
+      "name": "excess refunds sum to 25 overfund",
+      "ok": true,
+      "detail": "25"
+    },
+    {
+      "name": "beneficiary claimed exactly target 50",
+      "ok": true,
+      "detail": "50"
+    },
+    {
+      "name": "open pool untouched 12",
+      "ok": true,
+      "detail": "488.0000000 -> 488.0000000"
+    },
+    {
+      "name": "open pool untouched 8.5",
+      "ok": true,
+      "detail": "491.5000000 -> 491.5000000"
+    },
+    {
+      "name": "keeper sent no action on open pool",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second run sends nothing on proof pools",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second run fee is 0 on current contract",
+      "ok": true,
+      "detail": "0"
+    }
+  ],
+  "keeperRun1": {
+    "poolsScanned": 17,
+    "actionsSent": 11,
+    "skippedZero": 52,
+    "deferredFeeCap": 0,
+    "errors": [],
+    "totalFeeStroops": "4069065",
+    "totalFeeXlm": 0.4069065,
+    "refundedTestUsdc": "186.84",
+    "proofPools": [
+      {
+        "contract": "ccd3zv",
+        "poolId": 13,
+        "phase": "missed",
+        "name": "Refund keeper proof: missed target",
+        "actions": [
+          {
+            "kind": "refund",
+            "who": "GAQ4MRIFET4MY34XFK7BOV6AHZXRIDZT42JT34PD4VNYSBFBNG6LYBNC",
+            "paidBase": "105000000",
+            "paid": "10.5",
+            "tx": "747fc07bbf5474082d25ec5294b3036650d9e7bb13354ff5d31b430b3aae2421",
+            "feeStroops": "327195"
+          },
+          {
+            "kind": "refund",
+            "who": "GAYTEQEFL43YNLNVJP3MYX67RPDQKLGPMWBCEXNFSGXWJBG7I6PTWDFU",
+            "paidBase": "202500000",
+            "paid": "20.25",
+            "tx": "de134c37948d3ba46218c43166421c752e35d4c83c651cec91fc242d3ec9aedd",
+            "feeStroops": "327195"
+          },
+          {
+            "kind": "refund",
+            "who": "GDT3SH2N5VURDZ6EXANAE2S6N2DOHVAQ6UA7HRZ6TBFXXQAQVTEOYY5W",
+            "paidBase": "77700000",
+            "paid": "7.77",
+            "tx": "821460f21f8d68f4a7937bcaecbaf9ae1d3b0534386b3b2f5119722e424e7642",
+            "feeStroops": "327195"
+          },
+          {
+            "kind": "match_refund",
+            "who": "GCU3Q77CEQZ3J75KFPW2P74IYVYAUCCKKV3QYXIFF3M22FOOCKPTLY3V",
+            "paidBase": "300000000",
+            "paid": "30",
+            "tx": "e6c1377bc24f9fcc4132eed1b8ca8ede4f6ce554cb2ca5b431552cba640ce0ea",
+            "feeStroops": "327243"
+          }
+        ]
+      },
+      {
+        "contract": "ccd3zv",
+        "poolId": 14,
+        "phase": "cancelled",
+        "name": "Refund keeper proof: cancelled",
+        "actions": [
+          {
+            "kind": "refund",
+            "who": "GAGN327OQTJAV5MIY4GGILG4YVLHIWTG7TOCC53E5DVKDBUM33N3RZMP",
+            "paidBase": "150000000",
+            "paid": "15",
+            "tx": "1931dc2ec305e1018f9eae841400c69e6397e8b356a7ad159bdb123f1bdde511",
+            "feeStroops": "327192"
+          },
+          {
+            "kind": "refund",
+            "who": "GCBBHM272EPXOUSOFN3Y5IYVLADGRD7K6TQSNBV42HT3TQYQFRRSQVPW",
+            "paidBase": "99900000",
+            "paid": "9.99",
+            "tx": "ddffaa0982ae9eb651b1c1d9660c322195c15c56edd442a0aff6e3725bfdfa8b",
+            "feeStroops": "327192"
+          },
+          {
+            "kind": "refund",
+            "who": "GBF3TMHF4AFIU4OSXT5AUAWMKI45PQ5OKHT66WXI6PRKYYU74FD3KCSA",
+            "paidBase": "333300000",
+            "paid": "33.33",
+            "tx": "7a1fdd20e2533d5dbdbfde2ddb9699d4a5de3c73b91d47c50ce326808d2c80c1",
+            "feeStroops": "327192"
+          },
+          {
+            "kind": "match_refund",
+            "who": "GDLHC5R5TOSYU2CSITIPGDFKJPII736E6UZON6HOVMR7ATUSS4KFNTI5",
+            "paidBase": "250000000",
+            "paid": "25",
+            "tx": "f7b9741b7ee8efee472d8baf82b93780676a38144c4f37d0ec45c2889df01d73",
+            "feeStroops": "327236"
+          }
+        ]
+      },
+      {
+        "contract": "ccd3zv",
+        "poolId": 15,
+        "phase": "claimed",
+        "name": "Refund keeper proof: excess",
+        "actions": [
+          {
+            "kind": "excess_refund",
+            "who": "GCES2NLQMHBFPQPHCCMIBGCHHBQRVJAU6V7CF72CGUYZH5MZQZMIDNYZ",
+            "paidBase": "133333333",
+            "paid": "13.3333333",
+            "tx": "64a0474454b254b74dd41fbb3d79038e11ef7dd4029ee3bf3394885ec538d366",
+            "feeStroops": "562119"
+          },
+          {
+            "kind": "excess_refund",
+            "who": "GDFYI7XFARFLRWLRYYCYSBXKWVE5RVGUNJRW57LMLP34YAYU2KZ63WP5",
+            "paidBase": "116666667",
+            "paid": "11.6666667",
+            "tx": "36d7174db640cdaf7f94fd3f438baaa4efcc421f852ca19cf057ca6895487425",
+            "feeStroops": "562115"
+          }
+        ]
+      }
+    ],
+    "otherPoolsTouched": [
+      {
+        "poolId": 6,
+        "phase": "missed",
+        "actions": 1
+      }
+    ]
+  },
+  "keeperRun2": {
+    "poolsScanned": 17,
+    "actionsSent": 0,
+    "skippedZero": 61,
+    "deferredFeeCap": 0,
+    "errors": [],
+    "totalFeeStroops": "0",
+    "totalFeeXlm": 0,
+    "refundedTestUsdc": "0",
+    "proofPools": [],
+    "otherPoolsTouched": []
+  },
+  "finishedAt": "2026-12-18T21:59:56.789Z",
+  "pass": true
+}

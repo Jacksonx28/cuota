@@ -254,6 +254,31 @@ cd scripts && npm install && node ttl-keeper.mjs --dry-run
 cd scripts && node ttl-keeper.mjs
 ```
 
+Auto-refund keeper: refunds are pull-based by design (anyone may
+trigger them, funds go only to the recorded contributor, matcher,
+or excess source, repeats pay 0), so `scripts/refund-keeper.mjs`
+is the someone who taps. It scans every contract generation and,
+gated on pool phase, triggers contributor refunds and match
+refunds on missed-target and cancelled bills, and pro-rata excess
+refunds on claimed or deadline-passed overfunded bills (current
+contract). It never touches open bills and never claims for the
+beneficiary. Balances are read from storage views first, so zero
+balances are skipped and a second run sends nothing; every action
+is simulated before sending, one bad pool never blocks the rest,
+and sponsor fees are capped per run (`REFUND_FEE_CAP_STROOPS`,
+default 5 testnet XLM). Proven 2026-12-18
+(`prep/proof-refund-keeper.json`): fresh missed pool refunded in
+full plus locked match, cancelled pool refunded plus match,
+claimed overfund excess returned exactly pro-rata, open pool
+untouched, second run a no-op at 0 fee. First full run also
+cleared 15 owed refunds (350 test USDC) on an earlier generation.
+Run hourly through judging; most runs send nothing and cost 0.
+
+```bash
+cd scripts && node refund-keeper.mjs --dry-run
+cd scripts && node refund-keeper.mjs
+```
+
 ## Cross-chain contributions (CCTP, testnet beta)
 
 A bill created in Circle USDC (testnet) can be paid from Base Sepolia or
