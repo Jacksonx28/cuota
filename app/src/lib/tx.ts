@@ -17,6 +17,7 @@ import {
   plainChainError,
   toBaseUnits,
 } from "@/lib/cuota";
+import { addResourceLeeway } from "@/lib/resource-leeway";
 import type { Signer } from "@/lib/wallet";
 
 export interface WriteResult {
@@ -51,7 +52,13 @@ async function buildInvoke(
   if (S.rpc.Api.isSimulationError(sim)) {
     throw new Error(plainChainError(sim.error));
   }
-  const assembled = S.rpc.assembleTransaction(tx, sim).build();
+  // Every contract write funnels through buildInvoke: create, contribute,
+  // cover, match, claim, refund, withdrawal, and cancel all get the same
+  // resource and fee headroom above simulation.
+  const assembled = addResourceLeeway(
+    S.rpc.assembleTransaction(tx, sim),
+    S.SorobanDataBuilder,
+  ).build();
   // Sign any address-credential auth entries belonging to this signer
   // (token transfer sub-invocations). Source-account entries are covered
   // by the transaction signature.

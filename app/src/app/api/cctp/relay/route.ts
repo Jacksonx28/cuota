@@ -23,6 +23,7 @@ import {
   NETWORK_PASSPHRASE,
   plainChainError,
 } from "@/lib/cuota";
+import { addResourceLeeway } from "@/lib/resource-leeway";
 import {
   callerKey,
   jsonError,
@@ -123,7 +124,10 @@ export async function POST(req: Request) {
         422,
       );
     }
-    const assembled = S.rpc.assembleTransaction(tx, sim).build();
+    const assembled = addResourceLeeway(
+      S.rpc.assembleTransaction(tx, sim),
+      S.SorobanDataBuilder,
+    ).build();
     assembled.sign(sponsor);
     const sent = await rpc.sendTransaction(assembled);
     if (sent.status === "ERROR")

@@ -1,0 +1,58 @@
+{
+  "network": "testnet",
+  "startedAt": "2026-12-18T11:37:38.834Z",
+  "contractId": "CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B",
+  "tokenId": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+  "accounts": {
+    "organizer": "GBTMADP2XAMME4EHOAMZWWS6E3Q6JMYTV3H42PULHWOGYHLRD5WHODMQ",
+    "contributor": "GDXQN3GLOITE2MJ2XIBGP6BGONJEKQ6SF6HXFG3ASTKLA25745FGHSN5",
+    "beneficiary": "GA3NV4V6FIOWP26AXMY4ABNTGC5PAZICFQGGELWYKCQDDN7YLCOKJP37"
+  },
+  "txs": {
+    "demo_fund_organizer": "02221e2311c11210e9d24a179d9d81b0a2e87127ad2caa708289e476f968dbd5",
+    "demo_fund_contributor": "942e752d051bc001c63a9cbca4f8d0c4aabdd524581bc68b51e41bf07442f910",
+    "create_pool": "418b104c0dc2f3cfd19c804cddbc95ae803ba11f9338c710c7fa744baccf7645",
+    "first_contribution": "18e3941ae619bf842c428572481a58cca6cc5cd30038f0c0547e4556a2f2146b"
+  },
+  "resources": {
+    "create_pool": {
+      "simulated": {
+        "instructions": 948656,
+        "diskReadBytes": 0,
+        "writeBytes": 1116,
+        "resourceFee": "582286",
+        "baseFee": "1000000"
+      },
+      "withLeeway": {
+        "instructions": 1285820,
+        "diskReadBytes": 4096,
+        "writeBytes": 10424,
+        "resourceFee": "973429",
+        "baseFee": "1391143"
+      }
+    },
+    "first_contribution": {
+      "simulated": {
+        "instructions": 1367456,
+        "diskReadBytes": 116,
+        "writeBytes": 1372,
+        "resourceFee": "161338",
+        "baseFee": "1000000"
+      },
+      "withLeeway": {
+        "instructions": 1809320,
+        "diskReadBytes": 4241,
+        "writeBytes": 10936,
+        "resourceFee": "342007",
+        "baseFee": "1180669"
+      }
+    }
+  },
+  "checks": {
+    "totalContributedBaseUnits": "10000000",
+    "contributorListed": true,
+    "firstContributionLanded": true
+  },
+  "poolId": 2,
+  "finishedAt": "2026-12-18T11:38:20.404Z"
+}
