@@ -16,7 +16,8 @@ import {
   faShareNodes,
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { Pool, shareText } from "@/lib/cuota";
+import { Pool, loadClaimCode, shareText } from "@/lib/cuota";
+import { useWallet } from "@/lib/wallet";
 
 export function ShareBill({
   pool,
@@ -25,6 +26,7 @@ export function ShareBill({
   pool: Pool;
   claimCode?: string;
 }) {
+  const { signer } = useWallet();
   const [url, setUrl] = useState("");
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -48,8 +50,16 @@ export function ShareBill({
   }
 
   const text = url ? shareText(pool, url) : "";
+  // The beneficiary claim link is the organiser's to send, privately.
+  // Donors and disconnected visitors never see it: they get the pool
+  // link, QR, and share text only. The code itself only ever lives in
+  // the organiser's browser, so a donor copy would be codeless anyway.
+  const isOrganiser = !!signer && signer.address === pool.organizer;
+  const effectiveClaimCode =
+    claimCode ?? (isOrganiser && !pool.isDemo ? loadClaimCode(pool.id) ?? undefined : undefined);
+  const showClaimLink = isOrganiser && !!effectiveClaimCode;
   const claimUrl = url
-    ? `${url}/claim${claimCode ? `#code=${encodeURIComponent(claimCode)}` : ""}`
+    ? `${url}/claim#code=${encodeURIComponent(effectiveClaimCode ?? "")}`
     : "";
 
   return (
@@ -93,22 +103,25 @@ export function ShareBill({
             <FontAwesomeIcon icon={copied === "text" ? faCheck : faShareNodes} aria-hidden="true" />
             {copied === "text" ? "Text copied" : "Copy share text"}
           </button>
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            onClick={() => copy("claim", claimUrl)}
-            disabled={!url}
-          >
-            <FontAwesomeIcon icon={copied === "claim" ? faCheck : faKey} aria-hidden="true" />
-            {copied === "claim" ? "Claim link copied" : "Copy beneficiary claim link"}
-          </button>
+          {showClaimLink && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              onClick={() => copy("claim", claimUrl)}
+              disabled={!url}
+            >
+              <FontAwesomeIcon icon={copied === "claim" ? faCheck : faKey} aria-hidden="true" />
+              {copied === "claim" ? "Claim link copied" : "Copy beneficiary claim link"}
+            </button>
+          )}
         </div>
       </div>
-      {claimCode && (
+      {showClaimLink && (
         <p className="muted" style={{ fontSize: 14.5 }}>
-          The claim link above carries the claim code in its fragment.
-          Send it to the beneficiary privately. Even with the code, only
-          the named beneficiary account can claim.
+          Organiser only: the claim link above carries the claim code in
+          its fragment. Send it to the beneficiary privately. Donors do
+          not see this button. Even with the code, only the named
+          beneficiary account can claim.
         </p>
       )}
     </section>

@@ -11,9 +11,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faHandHoldingHeart, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
-import { Pool, fmtUsdc, isValidAmount, refundedAddresses, shortAddress } from "@/lib/cuota";
+import {
+  Pool,
+  excessRefundedAddresses,
+  excessSources,
+  excessUsdc,
+  fmtUsdc,
+  isValidAmount,
+  refundedAddresses,
+  shortAddress,
+} from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
-import { fundMatch, refundContributor, refundMatch } from "@/lib/tx";
+import { fundMatch, refundContributor, refundExcess, refundMatch } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
 import { TxStatus, TxState } from "@/components/TxStatus";
 
@@ -30,8 +39,17 @@ export function PoolActions({ pool }: { pool: Pool }) {
   const contributors = [...new Set(pool.contributions.map((c) => c.address))];
   const showMatchForm = !pool.matching && !pool.claimed && now <= pool.deadline;
   const showRefunds = missed && (contributors.length > 0 || pool.matching);
+  // Excess opens once the total is final: claimed, or deadline passed
+  // with the target met. Before that the bill copy explains the rule.
+  const excess = excessUsdc(pool);
+  const showExcess =
+    excess > 0 &&
+    !pool.cancelled &&
+    (pool.claimed || now > pool.deadline);
+  const excessDone = excessRefundedAddresses(pool.events);
+  const sources = showExcess ? excessSources(pool) : [];
 
-  if (pool.isDemo || (!showMatchForm && !showRefunds)) return null;
+  if (pool.isDemo || (!showMatchForm && !showRefunds && !showExcess)) return null;
 
   async function run(label: string, doneLabel: string, fn: () => Promise<import("@/lib/tx").WriteResult>) {
     if (!signer) {
@@ -51,9 +69,12 @@ export function PoolActions({ pool }: { pool: Pool }) {
   return (
     <section className="form-card" aria-labelledby="pool-actions-heading">
       <h2 className="serif" id="pool-actions-heading" style={{ fontSize: 26, marginBottom: 8 }}>
-        {showRefunds ? "Refunds" : "Matching pledge"}
+        {showExcess ? "Excess refunds" : showRefunds ? "Refunds" : "Matching pledge"}
       </h2>
-      <WalletPicker secondary={showMatchForm} role={showRefunds ? "Triggering refunds" : "Matching"} />
+      <WalletPicker
+        secondary={showMatchForm}
+        role={showExcess ? "Triggering excess refunds" : showRefunds ? "Triggering refunds" : "Matching"}
+      />
 
       {showMatchForm && (
         <form
@@ -181,6 +202,52 @@ export function PoolActions({ pool }: { pool: Pool }) {
                 </button>
               </li>
             )}
+          </ul>
+        </div>
+      )}
+
+      {showExcess && (
+        <div>
+          <p className="muted" style={{ marginTop: 0 }}>
+            This bill raised {fmtUsdc(pool.raisedUsdc)} USDC against a{" "}
+            {fmtUsdc(pool.targetUsdc)} target. The beneficiary claims
+            exactly the target; the {fmtUsdc(excess)} USDC excess returns
+            pro-rata to everyone who funded the bill, matcher included.
+            Anyone can trigger each refund; the money can only return to
+            its sender. Amounts are proportional shares, and the last
+            refund triggered sweeps any rounding remainder.
+          </p>
+          <ul className="line-items" aria-label="Excess refunds">
+            {sources.map(({ address, expectedUsdc }) => {
+              const done = excessDone.has(address);
+              return (
+                <li key={address}>
+                  <span className="who mono">{shortAddress(address)}</span>
+                  <span className="leader" aria-hidden="true" />
+                  <span className="amt">about {fmtUsdc(expectedUsdc)} USDC</span>
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-sm"
+                    disabled={busy || done}
+                    onClick={() =>
+                      run(
+                        "Triggering excess refund…",
+                        `Excess share sent back to ${shortAddress(address)}.`,
+                        () =>
+                          refundExcess(
+                            signer as NonNullable<typeof signer>,
+                            pool.id,
+                            address,
+                          ),
+                      )
+                    }
+                  >
+                    <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
+                    {done ? "Returned" : "Return excess"}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

@@ -246,6 +246,20 @@ export async function refundContributor(
   ]);
 }
 
+/** Trigger one source's pro-rata excess refund. Anyone may trigger;
+ *  funds go only to that contributor/matcher. Idempotent on-chain. */
+export async function refundExcess(
+  signer: Signer,
+  poolId: string,
+  who: string,
+): Promise<WriteResult> {
+  const S = await import("@stellar/stellar-sdk");
+  return invoke(signer, "excess_refund", [
+    S.nativeToScVal(BigInt(poolId), { type: "u64" }),
+    new S.Address(who).toScVal(),
+  ]);
+}
+
 export async function refundMatch(signer: Signer, poolId: string): Promise<WriteResult> {
   const S = await import("@stellar/stellar-sdk");
   return invoke(signer, "match_refund", [

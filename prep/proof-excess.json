@@ -1,0 +1,129 @@
+{
+  "network": "testnet",
+  "feature": "excess-refund",
+  "startedAt": "2026-12-18T11:48:21.070Z",
+  "tokenId": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+  "rows": [
+    {
+      "name": "cuota names adapter immutably",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pool created",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "total contributed 981",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "excess_total 291",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "excess before claim/deadline rejected #27",
+      "ok": true,
+      "detail": "HostError: Error(Contract, #27)"
+    },
+    {
+      "name": "claim pays exactly 690",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "beneficiary balance 690",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "covered person excess 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tanjiro balance 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "alice excess floor share",
+      "ok": true,
+      "detail": "925504587"
+    },
+    {
+      "name": "double excess refund pays 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bob excess floor share",
+      "ok": true,
+      "detail": "797951070"
+    },
+    {
+      "name": "carol (cover payer) last, sweeps dust",
+      "ok": true,
+      "detail": "1186544343"
+    },
+    {
+      "name": "excess refunds sum exactly 291",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pool excess_refunded_total 291",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pool excess_claims 3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "alice net 1000-312+share",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "txs": {
+    "create_pool": "667ed13cda5db00b065cddd8e3dbad5d7ad415ae2a949589f74266cdef886a62",
+    "contribute_alice_312": "243553fa1e67595e09010f0e679e0c5294ec7bf03fdd9f8b995238973dbe91a8",
+    "contribute_bob_269": "451fbfd8d6beccc36bc81c95b1160cfc237fe0043ec2a95a9eaeafc60c966272",
+    "cover_carol_400": "2e6f0500021da6b83c68e64280f3ea06302435f6de3c69eed9a2ff1fda5878d6",
+    "claim_690": "9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e",
+    "excess_alice": "dd4d76b5830f1f21c3ca3efe9744b54b086e1f5ca29cc80c7ef0dbbb30c93d24",
+    "excess_bob": "d8c3e76a4a7a5976a5e184c3fa281040832e69853b9a126758ed9291ef00ba6d",
+    "excess_carol": "73fe71334a23fb205860b76097c35b5d2b6fdfb580f03efc95249db34be55a92"
+  },
+  "wallets": {
+    "organizer": "GDQUQNJFX72TYRS6TOVMHYJI2YPZET2LZHXD46IBTVTHQBXIHGFUISNG",
+    "beneficiary": "GDKZASVGGMOPAB6CQSEDWDSPJCZENCVNW2XYOVR2CH4ZRSEWK2RTBHZ7",
+    "alice": "GDGEV5OBYJ2YIDIRA4TODLBU75CJZSSM2534RK65MWHOEKGTCQNYWNBG",
+    "bob": "GBHJKCXBDM2HVGIGBKWXVJUK7DFICFXHCQLQTMNY3MRGZ3OQEALPWABJ",
+    "carol": "GCZA565WLJKHO5CBTRMYHTGINRPY4BKIJGU5VIGM56WHAOAIDOQ7AKUN",
+    "tanjiro": "GC6GZYUFB5KY62E5F6YX3BUZP76YDZTCRFROC5ZZ3XZBVT27SR6TPTHM"
+  },
+  "cuotaContractId": "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E",
+  "adapterContractId": "CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS",
+  "resumedDeploy": true,
+  "poolId": 0,
+  "expectedSharesBaseUnits": {
+    "alice": "925504587",
+    "bob": "797951070",
+    "carolFloor": "1186544342"
+  },
+  "balances": {
+    "beneficiary": 6900000000,
+    "alice": 7805504587,
+    "bob": 8107951070,
+    "carol": 7186544343,
+    "tanjiro": 0
+  },
+  "finishedAt": "2026-12-18T11:50:32.455Z",
+  "note": "Deploy tx hashes not recorded: first proof run hit RPC preflight queue full after deploy and resumed against the deployed contracts. Wiring verified on-chain (cuota names adapter)."
+}

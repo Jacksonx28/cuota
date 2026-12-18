@@ -14,13 +14,13 @@ export const HORIZON_URL =
 /** Deployed testnet contract (Phase 1 proof); env can override. */
 export const CONTRACT_ID =
   process.env.NEXT_PUBLIC_CUOTA_CONTRACT_ID ??
-  "CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B";
+  "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E";
 /** Test USDC-like SAC issued by our testnet issuer. Not Circle USDC. */
 export const TOKEN_ID =
   process.env.NEXT_PUBLIC_TOKEN_ID ??
   "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK";
 export const CCTP_ADAPTER_ID =
-  process.env.NEXT_PUBLIC_CCTP_ADAPTER_ID ?? "CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7";
+  process.env.NEXT_PUBLIC_CCTP_ADAPTER_ID ?? "CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS";
 /** Circle USDC SAC on Stellar testnet: the only token CCTP mints into. */
 export const CIRCLE_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const CIRCLE_USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
@@ -66,6 +66,7 @@ export interface PoolEvent {
     | "withdraw"
     | "withdraw_cancel"
     | "cover"
+    | "excess_refund"
     | "cctp_contribute";
   address?: string;
   coveredFor?: string;
@@ -108,6 +109,8 @@ export interface Pool {
     deadline: number;
   };
   settlementTx?: string;
+  /** Excess already returned pro-rata (base-unit exact from contract). */
+  excessRefundedUsdc?: number;
   /** Unix seconds, from chain. Used to window event scans. */
   createdAt?: number;
   isDemo?: boolean;
@@ -149,6 +152,7 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   13: "This bill already has a matching pledge.",
   14: "The matching terms are not valid. Check the amount, threshold, and match deadline.",
   15: "That amount is too large for the contract to add up safely.",
+  27: "Excess refunds are not available yet. They open once the beneficiary has claimed, or the deadline has passed with the target met, so the final total is known.",
 };
 
 export function plainChainError(raw: string): string {
@@ -491,6 +495,7 @@ function mapPool(id: string, raw: Record<string, unknown>): Pool {
     status,
     claimed,
     cancelled,
+    excessRefundedUsdc: num(raw.excess_refunded_total),
     createdAt: Number(raw.created_at ?? 0) || undefined,
     contributorAddresses: Array.isArray(raw.contributors)
       ? raw.contributors.filter((a): a is string => typeof a === "string")
@@ -614,6 +619,55 @@ export function buildCctpHookHex(
   return [...frame, ...payload]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+
+/** Overfund above target. The beneficiary claims exactly the target;
+ *  this excess returns pro-rata to everyone who funded the pool. */
+export function excessUsdc(pool: Pool): number {
+  return Math.max(0, pool.raisedUsdc - pool.targetUsdc);
+}
+
+/** Expected excess back for one funding amount at the current total.
+ *  Display estimate: the contract floors each share and the last
+ *  source triggered sweeps the rounding remainder. */
+export function expectedExcessShare(pool: Pool, fundedUsdc: number): number {
+  const excess = excessUsdc(pool);
+  if (excess <= 0 || pool.raisedUsdc <= 0 || fundedUsdc <= 0) return 0;
+  return (excess * fundedUsdc) / pool.raisedUsdc;
+}
+
+/** Funding sources for excess refunds: contributors aggregated by
+ *  payer address (cover money follows the payer), plus an unlocked
+ *  matcher combined into their line if they also contributed. */
+export function excessSources(
+  pool: Pool,
+): { address: string; fundedUsdc: number; expectedUsdc: number }[] {
+  const byAddress = new Map<string, number>();
+  for (const c of pool.contributions) {
+    byAddress.set(c.address, (byAddress.get(c.address) ?? 0) + c.amount);
+  }
+  if (pool.matching?.unlocked) {
+    byAddress.set(
+      pool.matching.matcher,
+      (byAddress.get(pool.matching.matcher) ?? 0) + pool.matching.amountUsdc,
+    );
+  }
+  return [...byAddress.entries()]
+    .filter(([, funded]) => funded > 0)
+    .map(([address, fundedUsdc]) => ({
+      address,
+      fundedUsdc,
+      expectedUsdc: expectedExcessShare(pool, fundedUsdc),
+    }));
+}
+
+export function excessRefundedAddresses(events: PoolEvent[]): Set<string> {
+  return new Set(
+    events
+      .filter((e) => e.kind === "excess_refund" && e.address)
+      .map((e) => e.address as string),
+  );
 }
 
 /* ---------- demo bill (sample data, always labelled) ---------- */

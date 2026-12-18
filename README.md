@@ -31,24 +31,57 @@ the beneficiary can claim without ever buying XLM.
    friend can prefund a
    conditional matching tranche that unlocks only if the group raises a
    threshold amount by a date, and refunds to the matcher if it does not.
-3. When the target is met, the beneficiary claims with their account
-   signature plus the claim code. Sponsored reserves create their account
-   at 0 XLM with a sponsored trustline, and a fee-bump transaction pays
-   the claim fee, so the beneficiary never needs XLM.
+3. When the target is met, the beneficiary claims exactly the target
+   amount with their account signature plus the claim code. Sponsored
+   reserves create their account at 0 XLM with a sponsored trustline,
+   and a fee-bump transaction pays the claim fee, so the beneficiary
+   never needs XLM. If the group overfunded, the excess above target
+   returns pro-rata to everyone who funded the bill (contributors,
+   cover payers, and an unlocked matcher by their share), pull-based
+   and idempotent, once the bill is claimed or the deadline passes
+   with the target met. Bills created on earlier contracts keep their
+   original terms; excess refund protects every new bill.
 4. If the deadline passes short, refunds are pull-based and idempotent:
    anyone can trigger them, funds go only to each contributor, and a
    repeat call pays zero.
 
 ## Testnet proof
 
-Current live contract (2026-12-17, with claim-code rotation, organiser
+Current live contract (2026-12-18, with claim-code rotation, organiser
 cancel, contributor withdrawal delay with vote waiver, cover-my-share,
-and CCTP crediting):
+CCTP crediting, and pro-rata excess refund):
 
 | Item | Value |
 |---|---|
-| Cuota contract | `CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B` |
-| CCTP adapter contract | `CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7` |
+| Cuota contract | `CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E` |
+| CCTP adapter contract | `CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS` |
+
+Excess-refund proof (2026-12-18, fresh wallets, 17/17 rows,
+`prep/proof-excess.json`, script `scripts/deploy-excess.mjs`): pool
+target 690 overfunded to 981 (312 + 269 + 400 covering Tanjiro).
+Excess refund before claim/deadline rejected (error 27); claim paid
+exactly 690; covered person received 0; excess shares 92.5504587 +
+79.7951070 + 118.6544343 (last sweeps rounding dust) sum exactly 291;
+double excess refund paid 0. Contract tests 31/31.
+
+| Item | Value |
+|---|---|
+| Create pool (target 690) | `667ed13cda5db00b065cddd8e3dbad5d7ad415ae2a949589f74266cdef886a62` |
+| Contribute 312 | `243553fa1e67595e09010f0e679e0c5294ec7bf03fdd9f8b995238973dbe91a8` |
+| Contribute 269 | `451fbfd8d6beccc36bc81c95b1160cfc237fe0043ec2a95a9eaeafc60c966272` |
+| Cover 400 for Tanjiro | `2e6f0500021da6b83c68e64280f3ea06302435f6de3c69eed9a2ff1fda5878d6` |
+| Claim exactly 690 | `9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e` |
+| Excess refund (312 payer) | `dd4d76b5830f1f21c3ca3efe9744b54b086e1f5ca29cc80c7ef0dbbb30c93d24` |
+| Excess refund (269 payer) | `d8c3e76a4a7a5976a5e184c3fa281040832e69853b9a126758ed9291ef00ba6d` |
+| Excess refund (400 cover payer, dust sweep) | `73fe71334a23fb205860b76097c35b5d2b6fdfb580f03efc95249db34be55a92` |
+
+Previous contract (2026-12-17, superseded; its bills, including the
+overfunded Friendsgiving pool, keep their original terms):
+
+| Item | Value |
+|---|---|
+| Previous Cuota contract | `CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B` |
+| Previous CCTP adapter | `CDCBJUL35TMLLIB3IDANLB4MRLODMWY5CBWD2CMREHIKGAJZ4F7UGZF7` |
 | Adapter deploy | `fdda7015425e4665eb2cee6840949fd742b6bd58506b61823016b33ceff51ad6` |
 | Circle-USDC pool created | `d05979490e71e3cbefb0d06c3f9a8f950dfa6af968534aa686e60783fb0de84c` |
 

@@ -776,6 +776,22 @@
                   },
                   {
                     "key": {
+                      "symbol": "excess_claims"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "excess_refunded_total"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "match_amount"
                     },
                     "val": {
@@ -946,6 +962,22 @@
                     },
                     "val": {
                       "u64": "2000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "excess_claims"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "excess_refunded_total"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {

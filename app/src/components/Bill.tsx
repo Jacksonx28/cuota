@@ -6,6 +6,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import {
   Pool,
+  excessUsdc,
+  expectedExcessShare,
   fmtUsdc,
   shortAddress,
   shortHash,
@@ -117,14 +119,20 @@ export function Bill({
       </div>
       <p className="progress-note">
         {pool.status === "paid" ? (
-          <>Target reached. The full amount went to the beneficiary.</>
+          <>
+            Target reached. The beneficiary claimed the target amount
+            {excessUsdc(pool) > 0
+              ? `; the ${fmtUsdc(excessUsdc(pool))} USDC excess returns to contributors pro-rata.`
+              : "."}
+          </>
         ) : pool.status === "refunded" ? (
           <>Target missed. Every contribution went back to its sender.</>
         ) : pool.raisedUsdc > pool.targetUsdc ? (
           <>
             <strong>Target passed.</strong>{" "}
-            {fmtUsdc(pool.raisedUsdc - pool.targetUsdc)} USDC over. The
-            beneficiary claims the full amount, excess included.
+            {fmtUsdc(excessUsdc(pool))} USDC over. The beneficiary claims
+            exactly the target; the excess returns to contributors
+            pro-rata once the bill is claimed or the deadline passes.
           </>
         ) : (
           <>
@@ -143,6 +151,12 @@ export function Bill({
               {c.coveredFor && (
                 <span className="when" style={{ display: "block" }}>
                   Refund rights stay with the payer
+                </span>
+              )}
+              {excessUsdc(pool) > 0 && (
+                <span className="when" style={{ display: "block" }}>
+                  Excess back to payer: about{" "}
+                  {fmtUsdc(expectedExcessShare(pool, c.amount))} USDC
                 </span>
               )}
             </span>
@@ -176,6 +190,13 @@ export function Bill({
               {pool.matching.unlocked
                 ? ", match unlocked"
                 : `, match at ${fmtUsdc(pool.matching.thresholdUsdc)}`}
+              {pool.matching.unlocked && excessUsdc(pool) > 0 && (
+                <span className="when" style={{ display: "block" }}>
+                  Excess back to matcher: about{" "}
+                  {fmtUsdc(expectedExcessShare(pool, pool.matching.amountUsdc))}{" "}
+                  USDC
+                </span>
+              )}
             </span>
             <span className="leader" aria-hidden="true" />
             <span className="amt">+{fmtUsdc(pool.matching.amountUsdc)}</span>

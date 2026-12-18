@@ -85,7 +85,7 @@ const faqs = [
   },
   {
     q: "What happens if the group overfunds?",
-    a: "The beneficiary receives the full amount raised, including anything above the target. The bill page says so plainly once the target is passed.",
+    a: "The beneficiary claims exactly the target, never more. Anything above it returns to contributors pro-rata: everyone who funded the bill, including an unlocked matcher and anyone who covered a share, gets back their proportional slice of the excess. Excess refunds open once the beneficiary has claimed or the deadline has passed with the target met, so the final total is known, and anyone can trigger them. Bills created before this rule existed keep their original terms; it protects every new bill.",
   },
   {
     q: "Does the beneficiary need crypto first?",

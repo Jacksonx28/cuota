@@ -166,7 +166,7 @@ export default function ClaimPage({
     setTxState({
       phase: "done",
       label: pool
-        ? `Claimed. ${fmtUsdc(pool.raisedUsdc)} USDC went to the beneficiary, fee sponsored.`
+        ? `Claimed. ${fmtUsdc(pool.targetUsdc)} USDC, the target amount, went to the beneficiary, fee sponsored.${pool.raisedUsdc > pool.targetUsdc ? " The excess returns to contributors pro-rata from the bill page." : ""}`
         : "Claimed. The fee was sponsored.",
       result,
     });

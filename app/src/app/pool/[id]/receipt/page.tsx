@@ -11,6 +11,7 @@ import {
 import {
   DEMO_PAID_POOL,
   EXPLORER_TX,
+  excessUsdc,
   fetchPool,
   fmtUsdc,
   shortAddress,
@@ -86,7 +87,7 @@ export default async function ReceiptPage({
         </h1>
         <p>
           {pool.status === "paid"
-            ? "Target reached and paid to the beneficiary. This bill is closed."
+            ? "Target reached. The beneficiary claimed the target amount; any excess returns to contributors pro-rata."
             : pool.status === "refunded"
               ? "Target missed. Every contribution was returned to its sender. This bill is closed."
               : "This bill is still open. The final stamp lands when it is paid or refunded."}
@@ -96,6 +97,49 @@ export default async function ReceiptPage({
         <div>
           <ContributionStatement pool={pool} />
           <details className="receipt-bill-details"><summary>Bill details and settlement</summary><Bill pool={pool} /></details>
+
+          {excessUsdc(pool) > 0 && (
+            <section
+              className="form-card receipt-record"
+              style={{ marginTop: 24 }}
+              aria-labelledby="split-heading"
+            >
+              <h2
+                className="serif"
+                id="split-heading"
+                style={{ fontSize: 24, marginBottom: 8 }}
+              >
+                How the money splits
+              </h2>
+              <ul className="line-items" aria-label="Settlement split">
+                <li>
+                  <span className="who">Beneficiary claims the target</span>
+                  <span className="leader" aria-hidden="true" />
+                  <span className="amt">{fmtUsdc(pool.targetUsdc)} USDC</span>
+                </li>
+                <li>
+                  <span className="who">
+                    Excess returns to contributors pro-rata
+                  </span>
+                  <span className="leader" aria-hidden="true" />
+                  <span className="amt">{fmtUsdc(excessUsdc(pool))} USDC</span>
+                </li>
+                <li>
+                  <span className="who">Excess already returned</span>
+                  <span className="leader" aria-hidden="true" />
+                  <span className="amt">
+                    {fmtUsdc(pool.excessRefundedUsdc ?? 0)} USDC
+                  </span>
+                </li>
+              </ul>
+              <p className="muted">
+                Each contributor and an unlocked matcher gets back their
+                proportional share of the excess. Anyone can trigger the
+                refunds from the bill page once the bill is claimed or
+                the deadline has passed.
+              </p>
+            </section>
+          )}
           {pool.events.length > 0 && (
             <section
               className="form-card receipt-record"

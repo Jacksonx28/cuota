@@ -29,6 +29,15 @@
 //! emitted in the `cover` event, so the bill can show whose share it is
 //! and who actually paid.
 //!
+//! Overfunding: the beneficiary claims exactly the target, never more.
+//! Anything raised above the target is excess and returns pro-rata to
+//! everyone who funded the pool (contributors by contribution, an
+//! unlocked matcher by match amount, cover payers as contributors of
+//! record) via pull-based `excess_refund`, once the total is final:
+//! after claim, or after the deadline with the target met. Rounding
+//! dust (under one base unit per funding source) goes to whichever
+//! source's excess refund is triggered last, so no dust locks.
+//!
 //! A matcher may prefund a conditional matching tranche via `fund_match`.
 //! It unlocks only if non-match contributions reach an absolute
 //! `threshold_amount` at or before the match deadline (checked inside
@@ -79,6 +88,7 @@ pub enum Error {
     WrongAdapter = 24,
     CctpNonceUsed = 25,
     WrongToken = 26,
+    ExcessNotAvailable = 27,
 }
 
 #[contracttype]
@@ -111,6 +121,11 @@ pub struct Pool {
     pub match_deadline: u64,
     pub match_unlocked: bool,
     pub match_refunded: bool,
+    /// Excess already returned via `excess_refund` (base units).
+    pub excess_refunded_total: i128,
+    /// Funding sources that have claimed their excess share; the last
+    /// one sweeps the rounding remainder.
+    pub excess_claims: u32,
     /// Distinct contributors, for withdrawal vote denominators.
     pub contributors: Vec<Address>,
 }
@@ -124,6 +139,7 @@ enum DataKey {
     WithdrawalRequest(u64, Address),
     WithdrawalVote(u64, Address, Address),
     Cover(u64, Address, Address),
+    ExcessClaimed(u64, Address),
     CctpAdapter,
     UsdcSac,
     CctpNonce(BytesN<32>),
@@ -213,6 +229,8 @@ impl Cuota {
             match_deadline: 0,
             match_unlocked: false,
             match_refunded: false,
+            excess_refunded_total: 0,
+            excess_claims: 0,
             contributors: Vec::new(&env),
         };
         save_pool(&env, pool_id, &pool);
@@ -285,7 +303,9 @@ impl Cuota {
     }
 
     /// Contribute to a pool. Rejected after the deadline or after claim.
-    /// Overfunding past the target is allowed; the beneficiary claims all.
+    /// Overfunding past the target is allowed; the excess above target
+    /// returns pro-rata via `excess_refund`, it does not go to the
+    /// beneficiary.
     pub fn contribute(
         env: Env,
         pool_id: u64,
@@ -417,7 +437,9 @@ impl Cuota {
             return Err(Error::WrongClaimCode);
         }
 
-        let amount = effective_total(&pool);
+        // Exactly the target. Any excess above it stays in escrow for
+        // pro-rata `excess_refund` to the funding sources.
+        let amount = pool.target;
         // Burn the claim before transferring: single-use code, no double pay.
         pool.claimed = true;
         save_pool(&env, pool_id, &pool);
@@ -682,6 +704,73 @@ impl Cuota {
         Ok(amount)
     }
 
+    /// Return one funding source's pro-rata share of the overfund.
+    ///
+    /// Excess = effective total (contributions + unlocked match) minus
+    /// target. Every source shares it in proportion to what they put
+    /// in: contributors by contribution (cover payers are contributors
+    /// of record, so excess follows the payer), and an unlocked matcher
+    /// by match amount, combined into one share if the matcher also
+    /// contributed. The beneficiary claims exactly the target, so
+    /// claim + all excess refunds == effective total, always.
+    ///
+    /// Available once the total is final: the pool is claimed (which
+    /// closes contributions), or the deadline has passed with the
+    /// target met. Before that the total can still grow, so shares
+    /// would move under people. Pull-based and idempotent like
+    /// `refund`: anyone may trigger it, funds go only to that source,
+    /// a repeat call pays 0. Shares floor; the last source triggered
+    /// sweeps the remainder, so rounding dust never locks.
+    /// Returns the amount paid.
+    pub fn excess_refund(env: Env, pool_id: u64, who: Address) -> Result<i128, Error> {
+        let mut pool = load_pool(&env, pool_id)?;
+        if pool.cancelled || effective_total(&pool) <= pool.target {
+            return Err(Error::ExcessNotAvailable);
+        }
+        if !pool.claimed && env.ledger().timestamp() <= pool.deadline {
+            return Err(Error::ExcessNotAvailable);
+        }
+        let funded = funded_by(&env, pool_id, &pool, &who);
+        if funded <= 0 {
+            return Ok(0);
+        }
+        let key = DataKey::ExcessClaimed(pool_id, who.clone());
+        if env.storage().persistent().get::<_, bool>(&key).unwrap_or(false) {
+            return Ok(0);
+        }
+        let excess = effective_total(&pool) - pool.target;
+        let sources = excess_source_count(&env, pool_id, &pool);
+        let amount = if pool.excess_claims + 1 >= sources {
+            // Last source sweeps the rounding remainder.
+            excess - pool.excess_refunded_total
+        } else {
+            excess
+                .checked_mul(funded)
+                .ok_or(Error::Overflow)?
+                / effective_total(&pool)
+        };
+        // Flag and account before transfer: no double pay.
+        env.storage().persistent().set(&key, &true);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        pool.excess_claims += 1;
+        pool.excess_refunded_total += amount;
+        save_pool(&env, pool_id, &pool);
+        if amount > 0 {
+            token::Client::new(&env, &pool.token).transfer(
+                &env.current_contract_address(),
+                &who,
+                &amount,
+            );
+        }
+        env.events().publish(
+            (Symbol::new(&env, "excess_refund"), pool_id),
+            (who, amount),
+        );
+        Ok(amount)
+    }
+
     // --- views ---
 
     pub fn get_pool(env: Env, pool_id: u64) -> Result<Pool, Error> {
@@ -727,6 +816,41 @@ impl Cuota {
     pub fn effective_total(env: Env, pool_id: u64) -> Result<i128, Error> {
         let pool = load_pool(&env, pool_id)?;
         Ok(effective_total(&pool))
+    }
+
+    /// Overfund above target right now (0 when not overfunded). Final
+    /// once claimed or past the deadline; before that it can still grow.
+    pub fn excess_total(env: Env, pool_id: u64) -> Result<i128, Error> {
+        let pool = load_pool(&env, pool_id)?;
+        Ok((effective_total(&pool) - pool.target).max(0))
+    }
+
+    /// One source's expected excess share at the current total: floor
+    /// of excess * funded / effective total. The last source triggered
+    /// may receive a few base units more (the rounding remainder).
+    /// Zero once that source has claimed.
+    pub fn get_excess_share(env: Env, pool_id: u64, who: Address) -> i128 {
+        let pool = match load_pool(&env, pool_id) { Ok(p) => p, Err(_) => return 0 };
+        let total = effective_total(&pool);
+        if pool.cancelled || total <= pool.target {
+            return 0;
+        }
+        if env.storage().persistent()
+            .get::<_, bool>(&DataKey::ExcessClaimed(pool_id, who.clone()))
+            .unwrap_or(false)
+        {
+            return 0;
+        }
+        let funded = funded_by(&env, pool_id, &pool, &who);
+        if funded <= 0 {
+            return 0;
+        }
+        (total - pool.target) * funded / total
+    }
+
+    pub fn excess_claimed(env: Env, pool_id: u64, who: Address) -> bool {
+        env.storage().persistent()
+            .get(&DataKey::ExcessClaimed(pool_id, who)).unwrap_or(false)
     }
 }
 
@@ -846,6 +970,41 @@ fn record_contribution(
         publish_match_unlock(env, pool_id, &pool);
     }
     Ok(pool.total_contributed)
+}
+
+/// What one address put into the pool: its contribution (cover money
+/// included, payer is contributor of record) plus the match amount if
+/// it is the matcher and the match unlocked.
+fn funded_by(env: &Env, pool_id: u64, pool: &Pool, who: &Address) -> i128 {
+    let contribution: i128 = env.storage().persistent()
+        .get(&DataKey::Contribution(pool_id, who.clone())).unwrap_or(0);
+    let match_part = if pool.match_unlocked
+        && pool.matcher.as_ref() == Some(who)
+    {
+        pool.match_amount
+    } else {
+        0
+    };
+    contribution + match_part
+}
+
+/// Distinct funding sources with money in: contributors holding a
+/// contribution, plus the unlocked matcher if not already counted.
+fn excess_source_count(env: &Env, pool_id: u64, pool: &Pool) -> u32 {
+    let mut count = pool.contributors.iter()
+        .filter(|a| env.storage().persistent()
+            .get::<_, i128>(&DataKey::Contribution(pool_id, a.clone())).unwrap_or(0) > 0)
+        .count() as u32;
+    if pool.match_unlocked && pool.match_amount > 0 {
+        if let Some(matcher) = &pool.matcher {
+            let matcher_contribution: i128 = env.storage().persistent()
+                .get(&DataKey::Contribution(pool_id, matcher.clone())).unwrap_or(0);
+            if matcher_contribution <= 0 {
+                count += 1;
+            }
+        }
+    }
+    count
 }
 
 fn withdrawal_vote_count(env: &Env, pool_id: u64, contributor: &Address) -> u32 {
@@ -1590,5 +1749,124 @@ mod test {
         let res = client(&s).try_credit_cctp(&id, &s.alice, &100, &5, &nonce);
         assert_eq!(res, Err(Ok(Error::PoolCancelled)));
         assert_eq!(client(&s).get_contribution(&id, &s.alice), 0);
+    }
+
+    #[test]
+    fn excess_refund_pro_rata_981_over_690() {
+        // Friendsgiving shape: 312 + 269 + 400 (cover) = 981, target 690.
+        let s = setup();
+        let carol = Address::generate(&s.env);
+        let tanjiro = Address::generate(&s.env);
+        mint(&s, &carol, 10_000);
+        let id = create(&s, 690);
+        client(&s).contribute(&id, &s.alice, &312);
+        client(&s).contribute(&id, &s.bob, &269);
+        client(&s).contribute_for(
+            &id, &carol, &tanjiro, &String::from_str(&s.env, "Tanjiro"), &400);
+        assert_eq!(client(&s).excess_total(&id), 291);
+        // Not available while total can still grow (pre-claim, pre-deadline).
+        let res = client(&s).try_excess_refund(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::ExcessNotAvailable)));
+        // Claim pays exactly the target, not 981.
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 690);
+        assert_eq!(balance(&s, &s.beneficiary), 690);
+        // Expected floor shares: 291*312/981=92, 291*269/981=79, 291*400/981=118.
+        assert_eq!(client(&s).get_excess_share(&id, &s.alice), 92);
+        assert_eq!(client(&s).get_excess_share(&id, &s.bob), 79);
+        assert_eq!(client(&s).get_excess_share(&id, &carol), 118);
+        // Covered person gets nothing; payer Carol gets the cover share.
+        assert_eq!(client(&s).excess_refund(&id, &tanjiro), 0);
+        assert_eq!(balance(&s, &tanjiro), 0);
+        assert_eq!(client(&s).excess_refund(&id, &s.alice), 92);
+        assert_eq!(client(&s).excess_refund(&id, &s.bob), 79);
+        // Double excess refund pays 0.
+        assert_eq!(client(&s).excess_refund(&id, &s.alice), 0);
+        // Last source sweeps rounding dust: 291-92-79=120.
+        assert_eq!(client(&s).excess_refund(&id, &carol), 120);
+        assert_eq!(balance(&s, &s.alice), 10_000 - 312 + 92);
+        assert_eq!(balance(&s, &s.bob), 10_000 - 269 + 79);
+        assert_eq!(balance(&s, &carol), 10_000 - 400 + 120);
+        // Invariant: claim 690 + excess 291 == 981, contract empty.
+        assert_eq!(balance(&s, &s.contract_id), 0);
+        let pool = client(&s).get_pool(&id);
+        assert_eq!(pool.excess_refunded_total, 291);
+        assert_eq!(pool.excess_claims, 3);
+    }
+
+    #[test]
+    fn excess_exact_target_and_missed_and_cancel_unchanged() {
+        let s = setup();
+        // Exact target: no excess.
+        let id = create(&s, 1_000);
+        client(&s).contribute(&id, &s.alice, &600);
+        client(&s).contribute(&id, &s.bob, &400);
+        assert_eq!(client(&s).excess_total(&id), 0);
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 1_000);
+        let res = client(&s).try_excess_refund(&id, &s.alice);
+        assert_eq!(res, Err(Ok(Error::ExcessNotAvailable)));
+        // Missed target: full refunds unchanged, excess unavailable.
+        let id2 = create(&s, 1_000);
+        client(&s).contribute(&id2, &s.alice, &300);
+        s.env.ledger().set_timestamp(DEADLINE + 1);
+        let res = client(&s).try_excess_refund(&id2, &s.alice);
+        assert_eq!(res, Err(Ok(Error::ExcessNotAvailable)));
+        assert_eq!(client(&s).refund(&id2, &s.alice), 300);
+        // Cancelled: full refunds, excess unavailable.
+        s.env.ledger().set_timestamp(NOW);
+        let id3 = create(&s, 1_000);
+        client(&s).contribute(&id3, &s.bob, &1_500);
+        // Over target cannot cancel; use a fresh under-target pool.
+        let id4 = create(&s, 1_000);
+        client(&s).contribute(&id4, &s.bob, &100);
+        client(&s).cancel_pool(&id4, &s.organizer);
+        let res = client(&s).try_excess_refund(&id4, &s.bob);
+        assert_eq!(res, Err(Ok(Error::ExcessNotAvailable)));
+        assert_eq!(client(&s).refund(&id4, &s.bob), 100);
+        let _ = id3;
+    }
+
+    #[test]
+    fn excess_with_unlocked_match_shares_pro_rata() {
+        let s = setup();
+        let id = create(&s, 690);
+        // Match 200 unlocks at 500; contributions 600. Total 800, excess 110.
+        client(&s).fund_match(&id, &s.matcher, &200, &500, &MATCH_DEADLINE);
+        client(&s).contribute(&id, &s.alice, &350);
+        client(&s).contribute(&id, &s.bob, &250);
+        assert!(client(&s).get_pool(&id).match_unlocked);
+        assert_eq!(client(&s).effective_total(&id), 800);
+        assert_eq!(client(&s).excess_total(&id), 110);
+        // Unlocked match still not refundable via match_refund.
+        assert_eq!(client(&s).match_refund(&id), 0);
+        // Past deadline, target met, unclaimed: excess available.
+        s.env.ledger().set_timestamp(DEADLINE + 1);
+        // Floor shares: alice 110*350/800=48, bob 34, matcher 27. Dust 1 to last.
+        assert_eq!(client(&s).get_excess_share(&id, &s.alice), 48);
+        assert_eq!(client(&s).get_excess_share(&id, &s.bob), 34);
+        assert_eq!(client(&s).get_excess_share(&id, &s.matcher), 27);
+        assert_eq!(client(&s).excess_refund(&id, &s.alice), 48);
+        assert_eq!(client(&s).excess_refund(&id, &s.bob), 34);
+        assert_eq!(client(&s).excess_refund(&id, &s.matcher), 28);
+        // Claim still pays exactly target afterwards.
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 690);
+        assert_eq!(balance(&s, &s.contract_id), 0);
+        // Withdrawal exit stays void at/over target.
+        let res = client(&s).try_request_withdrawal(&id, &s.alice);
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn excess_matcher_who_also_contributed_combined_share() {
+        let s = setup();
+        let id = create(&s, 500);
+        client(&s).fund_match(&id, &s.matcher, &200, &300, &MATCH_DEADLINE);
+        client(&s).contribute(&id, &s.matcher, &100);
+        client(&s).contribute(&id, &s.alice, &300);
+        // Total 600, excess 100. Matcher funded 300 (100+200), alice 300.
+        assert_eq!(client(&s).excess_total(&id), 100);
+        assert_eq!(client(&s).claim(&id, &s.beneficiary, &code(&s)), 500);
+        assert_eq!(client(&s).excess_refund(&id, &s.matcher), 50);
+        assert_eq!(client(&s).excess_refund(&id, &s.alice), 50);
+        assert_eq!(balance(&s, &s.contract_id), 0);
     }
 }

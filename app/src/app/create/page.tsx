@@ -278,7 +278,9 @@ export default function CreatePage() {
               <label htmlFor="target">Target (USDC)</label>
               <p className="hint" id="target-hint">
                 All or nothing. Reach it by the deadline or everyone is
-                refunded.
+                refunded. The beneficiary claims exactly this target; if
+                the group overfunds, the excess returns to contributors
+                pro-rata.
               </p>
               <input
                 id="target"

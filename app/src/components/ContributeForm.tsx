@@ -175,7 +175,7 @@ export function ContributeForm({
               <p className="hint" id="amount-hint">
                 {cover
                   ? `Pay part or all of ${cover.name}'s share. It counts toward the target and any matching threshold. Refunds return to you, the payer.`
-                  : "Goes to the escrow, not to the organiser. Refunded in full if the target is missed. Anyone with this link can pay a share. Amounts over the target go to the beneficiary too."}
+                  : "Goes to the escrow, not to the organiser. Refunded in full if the target is missed. Anyone with this link can pay a share. If the group overfunds, the beneficiary claims exactly the target and the excess returns to contributors pro-rata."}
               </p>
               <input
                 id="amount"
