@@ -47,6 +47,9 @@ export function WithdrawalPanel({ pool }: { pool: Pool }) {
   }, [pool.id]);
 
   if (pool.isDemo || !pool.supportsCancelExit || pool.claimed || pool.cancelled) return null;
+  // Exit is a pre-deadline, pre-target right. After the deadline the
+  // refund path replaces it; once the target is met exits are void.
+  if (Math.floor(Date.now() / 1000) > pool.deadline || targetMet) return null;
   if (!signer) return null;
   const myRequest = open[signer.address];
   const othersOpen = Object.entries(open).filter(([who]) => who !== signer.address);

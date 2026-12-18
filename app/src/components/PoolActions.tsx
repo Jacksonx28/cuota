@@ -37,7 +37,12 @@ export function PoolActions({ pool }: { pool: Pool }) {
   const missed = !pool.claimed && (pool.cancelled === true || (pool.raisedUsdc < pool.targetUsdc && now > pool.deadline));
   const refunded = refundedAddresses(pool.events);
   const contributors = [...new Set(pool.contributions.map((c) => c.address))];
-  const showMatchForm = !pool.matching && !pool.claimed && now <= pool.deadline;
+  const showMatchForm =
+    !pool.matching &&
+    !pool.claimed &&
+    !pool.cancelled &&
+    pool.raisedUsdc < pool.targetUsdc &&
+    now <= pool.deadline;
   const showRefunds = missed && (contributors.length > 0 || pool.matching);
   // Excess opens once the total is final: claimed, or deadline passed
   // with the target met. Before that the bill copy explains the rule.

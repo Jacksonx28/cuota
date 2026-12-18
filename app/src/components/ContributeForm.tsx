@@ -15,7 +15,7 @@ import {
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { ReceiptStudio } from "./ReceiptStudio";
 import type { ReceiptData } from "@/lib/receipt";
-import { Pool, coverShareText, fmtUsdc, isValidAmount, poolHref, shortAddress } from "@/lib/cuota";
+import { Pool, contributionsOpen, coverShareText, fmtUsdc, isValidAmount, poolHref, poolPhase, shortAddress } from "@/lib/cuota";
 import { useWallet } from "@/lib/wallet";
 import { contribute, contributeFor } from "@/lib/tx";
 import { WalletPicker } from "@/components/WalletPicker";
@@ -44,7 +44,8 @@ export function ContributeForm({
   const receiptRef = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
   useEffect(() => { if (receipt) receiptRef.current?.focus(); }, [receipt]);
-  const closed = pool.status !== "open" && pool.status !== "funded";
+  const closed = !pool.isDemo && !contributionsOpen(pool);
+  const fundedOpen = !pool.isDemo && poolPhase(pool) === "funded-open";
   const left = Math.max(0, pool.targetUsdc - pool.raisedUsdc);
   const busy = txState.phase === "pending";
 
@@ -89,6 +90,18 @@ export function ContributeForm({
       <h2 className="serif" style={{ fontSize: 26, marginBottom: 8 }}>
         {cover ? `Cover ${cover.name}'s share` : "Pay your share"}
       </h2>
+      {fundedOpen && !cover && (
+        <p className="hint" role="note">
+          Target already reached: {fmtUsdc(pool.raisedUsdc)} of{" "}
+          {fmtUsdc(pool.targetUsdc)} USDC. You can still add a share before
+          the deadline.{" "}
+          {pool.supportsExcessRefund
+            ? "The beneficiary claims exactly the target, and everything above it returns to contributors pro-rata."
+            : "On this earlier contract the beneficiary claims the full amount, excess included."}{" "}
+          Or go straight to the{" "}
+          <Link href={poolHref(pool, "/claim")}>beneficiary claim</Link>.
+        </p>
+      )}
       {cover && !pool.isDemo && !closed && (
         <p className="hint" role="note">
           You are covering {cover.name} ({shortAddress(cover.forAddress)}).
@@ -212,7 +225,7 @@ export function ContributeForm({
         </>
       )}
       {receipt && <div ref={receiptRef} tabIndex={-1} className="contribution-receipt"><h3>{receipt.demo ? "Your sample receipt" : "Your contribution is confirmed"}</h3><ReceiptStudio key={`${receipt.date}-${receipt.rows[0].amount}`} data={receipt} compact /></div>}
-      {!pool.isDemo && !closed && !cover && pool.supportsCover && <AskToCover pool={pool} />}
+      {!pool.isDemo && !closed && !fundedOpen && !cover && pool.supportsCover && <AskToCover pool={pool} />}
       <p style={{ marginTop: 20, display: "flex", gap: 18, flexWrap: "wrap" }}>
         <Link href={poolHref(pool, "/claim")}>
           <FontAwesomeIcon icon={faKey} aria-hidden="true" /> Beneficiary claim

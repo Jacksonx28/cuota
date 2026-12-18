@@ -14,7 +14,8 @@ import { PoolActions } from "@/components/PoolActions";
 import { OrganizerPanel } from "@/components/OrganizerPanel";
 import { WithdrawalPanel } from "@/components/WithdrawalPanel";
 import { ShareBill } from "@/components/ShareBill";
-import { DEMO_POOL, fetchPool, fmtUsdc } from "@/lib/cuota";
+import { SettlementPanel } from "@/components/SettlementPanel";
+import { DEMO_POOL, contributionsOpen, fetchPool, fmtUsdc, poolPhase } from "@/lib/cuota";
 import { MyReceipts } from "@/components/TxReceipts";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,15 @@ export async function generateMetadata({
   if (!result.ok) return { title: "Cuota bill" };
   const pool = result.pool;
   const title = `${pool.title} | Cuota`;
-  const description = `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed everyone is refunded.`;
+  const phase = poolPhase(pool);
+  const description =
+    phase === "open" || phase === "funded-open"
+      ? `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed everyone is refunded.`
+      : phase === "claimed"
+        ? `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected and claimed by the beneficiary. Every share is on the receipt.`
+        : phase === "claimable"
+          ? `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Deadline passed with the target reached; the beneficiary claim is open.`
+          : `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Contributions are closed and every share refunds to its sender.`;
   return {
     title,
     description,
@@ -155,13 +164,17 @@ export default async function PoolPage({
           <Bill pool={pool} />
         </div>
         <div className="pool-side">
-          <ContributeForm pool={pool} cover={cover} />
+          {contributionsOpen(pool) ? (
+            <ContributeForm pool={pool} cover={cover} />
+          ) : (
+            <SettlementPanel pool={pool} />
+          )}
           <PoolActions pool={pool} />
           <OrganizerPanel pool={pool} />
           <WithdrawalPanel pool={pool} />
           <MyReceipts pool={pool} />
-          {pool.supportsCctp && <CctpPanel pool={pool} />}
-          <ShareBill pool={pool} />
+          {pool.supportsCctp && contributionsOpen(pool) && <CctpPanel pool={pool} />}
+          {contributionsOpen(pool) && <ShareBill pool={pool} />}
         </div>
       </div>
     </div>

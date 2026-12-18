@@ -28,6 +28,10 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
   }, [pool.id, pool.contractId]);
 
   if (pool.isDemo || pool.claimed || pool.cancelled) return null;
+  // Deadline passed below target: refunds are the path, there is no
+  // claim left to issue a code for.
+  if (Math.floor(Date.now() / 1000) > pool.deadline && pool.raisedUsdc < pool.targetUsdc)
+    return null;
   if (!signer || signer.address !== pool.organizer) return null;
 
   async function copy(text: string) {
@@ -72,7 +76,10 @@ export function OrganizerPanel({ pool }: { pool: Pool }) {
     if (result.ok) setTimeout(() => window.location.reload(), 1600);
   }
 
-  const canCancel = pool.supportsCancelExit && pool.raisedUsdc < pool.targetUsdc;
+  const canCancel =
+    pool.supportsCancelExit &&
+    pool.raisedUsdc < pool.targetUsdc &&
+    Math.floor(Date.now() / 1000) <= pool.deadline;
 
   return (
     <section className="form-card" aria-labelledby="organiser-heading">

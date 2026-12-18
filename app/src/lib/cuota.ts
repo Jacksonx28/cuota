@@ -94,6 +94,38 @@ export const DECIMALS = 10_000_000n;
 
 export type PoolStatus = "open" | "funded" | "paid" | "refunded" | "expired" | "cancelled";
 
+/** What actions are valid on a bill right now. Status alone is not
+ *  enough: a funded bill past its deadline is "funded" by status but
+ *  contributions are closed and the beneficiary claim is the action. */
+export type PoolPhase =
+  | "open" // before deadline, target not met: contribute, cover, match
+  | "funded-open" // target met, deadline ahead: extra shares still allowed, labelled
+  | "claimable" // deadline passed, target met, unclaimed: beneficiary claims
+  | "missed" // deadline passed, target missed: refunds
+  | "claimed" // beneficiary claimed: receipt, excess refunds if any
+  | "cancelled"; // organiser cancelled pre-target: refunds
+
+export function poolPhase(
+  pool: Pick<Pool, "claimed" | "cancelled" | "raisedUsdc" | "targetUsdc" | "deadline">,
+  nowSec: number = Math.floor(Date.now() / 1000),
+): PoolPhase {
+  if (pool.claimed) return "claimed";
+  if (pool.cancelled) return "cancelled";
+  const targetMet = pool.targetUsdc > 0 && pool.raisedUsdc >= pool.targetUsdc;
+  if (nowSec > pool.deadline) return targetMet ? "claimable" : "missed";
+  return targetMet ? "funded-open" : "open";
+}
+
+/** Contributions (and cover, match, CCTP) only before the deadline on
+ *  an unclaimed, uncancelled bill. */
+export function contributionsOpen(
+  pool: Pick<Pool, "claimed" | "cancelled" | "raisedUsdc" | "targetUsdc" | "deadline">,
+  nowSec?: number,
+): boolean {
+  const phase = poolPhase(pool, nowSec);
+  return phase === "open" || phase === "funded-open";
+}
+
 export interface Contribution {
   label: string;
   address: string;
@@ -704,6 +736,25 @@ export function shareText(pool: Pool, url: string): string {
     `Cuota bill: ${pool.title}`,
     `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected, ${fmtUsdc(left)} to go.`,
     `Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed everyone is refunded.`,
+    url,
+  ].join("\n");
+}
+
+/** Share text for a finished bill's receipt, never a pay-your-share ask. */
+export function receiptShareText(pool: Pool, url: string): string {
+  const phase = poolPhase(pool);
+  const outcome =
+    phase === "claimed"
+      ? `Target reached and claimed by the beneficiary.`
+      : phase === "claimable"
+        ? `Deadline passed with the target reached. The beneficiary claim is open.`
+        : phase === "cancelled"
+          ? `This bill was cancelled, so contributions refund to their senders.`
+          : `Target missed, so every contribution refunds to its sender.`;
+  return [
+    `Cuota receipt: ${pool.title}`,
+    `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. ${outcome}`,
+    `Every share is on the record and checkable on Stellar testnet.`,
     url,
   ].join("\n");
 }
