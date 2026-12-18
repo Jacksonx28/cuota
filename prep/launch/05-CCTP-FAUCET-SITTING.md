@@ -39,8 +39,9 @@ Token if balance hides: 0x036CbD53842c5426634e7929541eC2318f3dCF7e
 ## 3. Copy burn parameters from the bill
 
 Open your Circle-USDC bill, CCTP panel, enter contributor address.
-Copy: hook data hex, mintRecipient raw id. Panel values verified
-byte-exact against Circle docs 2026-12-18.
+Panel now shows the full copyable burn table (approve + all 8
+depositForBurnWithHook args). Values verified byte-exact against
+Circle docs 2026-12-18.
 
 ## 4. Approve, then burn (two transactions, Base Sepolia)
 

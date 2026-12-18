@@ -36,7 +36,7 @@
 //   SPONSOR_SECRET   fee payer (else read from app/.env.local, never printed)
 //   CUOTA_RPC_URL    default https://soroban-testnet.stellar.org
 //   TTL_EXTEND_TO    ledgers to extend to (default 500000, network clamps)
-//   TTL_THRESHOLD    bump when remaining below this (default 100000)
+//   TTL_THRESHOLD    bump when remaining below this (default 200000, above the 120960 network minimum so fresh entries bump on first sight)
 //
 // Suggested cron: every 2-3 days through judging, stop after
 // 31 Jan 2027. NOT weekly at the default 100k threshold: fresh
@@ -59,7 +59,7 @@ const DRY_RUN = process.argv.includes('--dry-run');
 const RPC_URL = process.env.CUOTA_RPC_URL ?? 'https://soroban-testnet.stellar.org';
 const PASS = S.Networks.TESTNET;
 const EXTEND_TO = Number(process.env.TTL_EXTEND_TO ?? 500_000);
-const THRESHOLD = Number(process.env.TTL_THRESHOLD ?? 100_000);
+const THRESHOLD = Number(process.env.TTL_THRESHOLD ?? 200_000);
 const BATCH = 40; // keys per ExtendFootprintTtl / getLedgerEntries call
 
 // Mirror of KNOWN_CONTRACTS in app/src/lib/cuota.ts. When a new
