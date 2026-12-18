@@ -75,6 +75,23 @@ double excess refund paid 0. Contract tests 31/31.
 | Excess refund (269 payer) | `d8c3e76a4a7a5976a5e184c3fa281040832e69853b9a126758ed9291ef00ba6d` |
 | Excess refund (400 cover payer, dust sweep) | `73fe71334a23fb205860b76097c35b5d2b6fdfb580f03efc95249db34be55a92` |
 
+Crowd/stress pools (2026-12-18, scripted fresh wallets on the current
+contract, `prep/proof-crowd-pools.json` + `prep/proof-crowd-pool8.json`,
+scripts `scripts/crowd-pools.mjs`): 5 pools, 75 contributor wallets,
+75 contributions, 3 conditional match tranches, 4,288.11 test USDC
+contributed + 410 matched = 4,698.11 test USDC into escrow, zero
+failures. Scenarios: pool 8 exact fill 1,345/1,345 claimed (16
+wallets); pool 9 match + cover, 800 + 200 match, claimed exactly
+1,000 at zero XLM (16); pool 10 missed target, 616.9 refunded in
+full + 120 match refund (14); pool 11 overfund 944.45 of 700,
+claimed exactly 700, 244.45 excess returned pro-rata (15); pool 12
+cancelled, 581.76 refunded + 90 match refund (14). These are
+scripted stress tests with our own test token, not real users.
+Friendsgiving (3 real people, 981 of 690, claimed) is separate and
+not counted in any number above. Receipt nickname labels in the
+proof are stress-script labels for rendering variety (41 of 59 new
+contributors named, rest wallet-id only), not identities.
+
 Previous contract (2026-12-17, superseded; its bills, including the
 overfunded Friendsgiving pool, keep their original terms):
 

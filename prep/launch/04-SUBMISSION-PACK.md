@@ -51,6 +51,7 @@ Links:
 - How it works: https://getcuota.vercel.app/how-it-works
 - Demo video: [add after recording, step 3]
 - Real pool (Friendsgiving, claimed): https://getcuota.vercel.app/pool/1
+- Crowd stress pools (scripted, labelled): pool 8 exact fill, pool 9 match+cover, pool 10 missed refunds, pool 11 overfund excess, pool 12 cancelled refunds, all ?c=ccd3zv
 
 Contract ID (Stellar testnet):
 CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E
@@ -74,9 +75,15 @@ CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK
 | Excess refund proof claim exactly 690 of 981 (current contract) | 9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e |
 | Excess refunds sum exactly 291 pro-rata | dd4d76b5830f1f21c3ca3efe9744b54b086e1f5ca29cc80c7ef0dbbb30c93d24, d8c3e76a4a7a5976a5e184c3fa281040832e69853b9a126758ed9291ef00ba6d, 73fe71334a23fb205860b76097c35b5d2b6fdfb580f03efc95249db34be55a92 |
 | Back-test zero-XLM claim exactly target 100 (live APIs, 22/22) | a95edfe3a07620274cd66a70a1ca24b07deb204d75611111cc4cece0be9229da |
+| Crowd pool 9 match+cover claim exactly 1,000 at zero XLM (16 scripted wallets) | 7c25d7a17cfdeb1b3b1c18bcd957e5121e82eb33a3f3bfc61c5b3cbae4172e34 |
+| Crowd pool 11 overfund claim exactly 700 of 944.45, 244.45 excess pro-rata (15 scripted wallets) | d9a7c64173d63820f59470d9ce30f8f4b6a3117eb8760c8220e6c7f70d8bc155 |
+| Crowd pool 12 cancelled, 581.76 + 90 match refunded (14 scripted wallets) | cancel 11b26843940ca511408ae0fc6e8cbdf834e1da72ef2d2ffb63fa6a5030a92612 |
 
 Contract tests 31 Cuota + 2 CCTP adapter. Fresh-wallet proofs:
-proof-excess.json 17/17, proof-backtest.json 22/22 through live APIs
+proof-excess.json 17/17, proof-backtest.json 22/22 through live APIs,
+proof-crowd-pools.json: 5 scripted crowd pools, 75 wallets, 4,698.11
+test USDC into escrow, zero failures (scripted stress, not real
+users; Friendsgiving 3 real people separate)
 (sponsor-drain hole found in back-test and capped). Scenario sweep:
 prep/SCENARIOS.md in repo.
 

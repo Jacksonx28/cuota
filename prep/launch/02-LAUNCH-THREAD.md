@@ -39,6 +39,11 @@ Beneficiary claimed, organiser never touched it:
 https://getcuota.vercel.app/pool/1
 Then we fixed what overfunding exposed: new bills pay the beneficiary
 exactly the target and return the excess pro-rata to contributors.
+Stress-tested separately, honestly labelled: 5 scripted crowd pools,
+75 fresh wallets, 4,698.11 test USDC into escrow, zero failures:
+exact fill, match+cover, missed refunds, overfund excess, cancelled
+refunds. Scripted wallets, not real users; Friendsgiving above is
+the real-people pool.
 
 Post 7 (no media, proof links)
 Built for Stellar Hacks: Full Orbit.

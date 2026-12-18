@@ -7,7 +7,7 @@ naira payout. All amounts below are test USDC, say so once.
 
 Pre-open tabs in this order:
 1. https://getcuota.vercel.app/pool/1 (Friendsgiving, Paid 981 of 690)
-2. https://getcuota.vercel.app/pool/8?c=ccd3zv (crowd pool, 1,345 of 1,345, 16 wallets)
+2. https://getcuota.vercel.app/pool/8?c=ccd3zv (crowd pool, 1,345 of 1,345, 16 wallets; pools 9-12 are the other stress scenarios)
 3. https://getcuota.vercel.app/pool/0?c=ccd3zv (excess proof, claimed 690, 291 returned)
 4. https://getcuota.vercel.app/my-bills (connected organiser wallet)
 5. Explorer: Friendsgiving claim tx aed071f3...79d3de
@@ -34,9 +34,11 @@ transaction. Anyone with the link can pay a share and watch it fill."
 0:50 Crowd (20s) — Tab 2, pool 8.
 Scroll 16 contributor lines: 13, 15.7, 0.37, 7.77, 99.99 and the
 rest, exact fill 1,345 of 1,345.
-VO: "Sixteen wallets, messy decimal amounts, paid in parallel
-batches. Exact fill, zero failures. The escrow does not care if it
-is three friends or a crowd."
+VO: "Sixteen wallets here, messy decimal amounts, exact fill.
+Across five scripted crowd pools: 75 fresh wallets, 4,698 test
+USDC into escrow, zero failures, match, cover, refunds, excess
+all settled. Scripted stress, labelled as such; Friendsgiving
+was the real people. The escrow does not care either way."
 
 1:10 Match and cover (20s) — How it works page, match and cover cards,
 or back-test pool. Keep it visual, no live timing dependency.
