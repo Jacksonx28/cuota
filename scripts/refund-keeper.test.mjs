@@ -5,7 +5,7 @@
 // prep/proof-refund-keeper.json via scripts/prove-refund-keeper.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planPool, effectiveTotal, CONTRACTS } from './refund-keeper.mjs';
+import { planPool, effectiveTotal, explainActionError, CONTRACTS } from './refund-keeper.mjs';
 
 const CURRENT = CONTRACTS[0];
 const LEGACY = CONTRACTS[1];
@@ -109,4 +109,15 @@ test('pre-list generation asks for contributor recovery', () => {
 test('effective total counts match only when unlocked', () => {
   assert.equal(effectiveTotal(pool({ match_amount: base(20) })), base(40));
   assert.equal(effectiveTotal(pool({ match_amount: base(20), match_unlocked: true })), base(60));
+});
+
+test('SAC #13 on refund decodes as missing trustline, not MatchAlreadyFunded', () => {
+  const msg = explainActionError(
+    'HostError: Error(Contract, #13)',
+    { kind: 'refund', who: 'GAWZFE' },
+    { token: 'CBIELTK6' },
+  );
+  assert.match(msg, /no trustline for pool token CBIELTK6/);
+  assert.match(msg, /not Cuota MatchAlreadyFunded/);
+  assert.equal(explainActionError('boom', { kind: 'refund', who: 'G' }, {}), 'boom');
 });

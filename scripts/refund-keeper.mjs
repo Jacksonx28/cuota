@@ -178,6 +178,28 @@ export function planPool(pool, contract, nowSec) {
   return { phase: 'claimable', actions, skip: actions.length ? undefined : 'awaiting beneficiary claim' };
 }
 
+/**
+ * Decode an action failure into an actionable reason. Error(Contract,
+ * #13) on a refund path is NOT Cuota's MatchAlreadyFunded (only
+ * fund_match raises that, and the keeper never calls it): it is the
+ * token SAC's "trustline entry is missing for account" — the refund
+ * recipient cannot hold the pool's asset yet. Seen live pool 19
+ * (2026-12-20): CCTP credited a contributor who had no Circle USDC
+ * trustline, so the refund transfer reverted. The money stays
+ * recorded in escrow; the account owner adding the trustline (their
+ * signature, nobody else can) unblocks the next keeper run.
+ */
+export function explainActionError(message, action, pool) {
+  if (/Error\(Contract, #13\)/.test(message)) {
+    return (
+      `recipient ${action.who} has no trustline for pool token ${pool?.token ?? '(unknown)'} ` +
+      `(SAC #13 trustline missing, not Cuota MatchAlreadyFunded); refund stays in escrow ` +
+      `until the account owner adds that USDC trustline, then the keeper retries`
+    );
+  }
+  return message;
+}
+
 async function simulate(source, contractId, method, args) {
   const acct = await rpc.getAccount(source);
   const tx = new S.TransactionBuilder(acct, { fee: '100000', networkPassphrase: PASS })
@@ -390,8 +412,9 @@ export async function runKeeper({ dryRun = false, onlyTag = null, onlyPool = nul
             poolRec.actions.push({ kind: action.kind, who: action.who, paidBase: paid.toString(), paid: fromBase(paid), tx: hash, feeStroops: fee.toString() });
             log(`  pool ${poolId} [${plan.phase}] ${action.kind} -> ${action.who.slice(0, 8)}… paid=${fromBase(paid)} tx=${hash.slice(0, 12)}… fee=${fee}`);
           } catch (e) {
-            summary.errors.push({ contract: contract.tag, poolId, action: action.kind, who: action.who, error: String(e.message).slice(0, 200) });
-            log(`  pool ${poolId} [${plan.phase}] ${action.kind} failed: ${String(e.message).slice(0, 160)}`);
+            const explained = explainActionError(String(e.message), action, pool);
+            summary.errors.push({ contract: contract.tag, poolId, action: action.kind, who: action.who, error: explained.slice(0, 300) });
+            log(`  pool ${poolId} [${plan.phase}] ${action.kind} failed: ${explained.slice(0, 240)}`);
           }
         }
         if (poolRec.actions.length) summary.pools.push(poolRec);

@@ -53,7 +53,7 @@ async function buildInvoke(
     .build();
   const sim = await server.simulateTransaction(tx);
   if (S.rpc.Api.isSimulationError(sim)) {
-    throw new Error(plainChainError(sim.error));
+    throw new Error(plainChainError(sim.error, method));
   }
   // Every contract write funnels through buildInvoke: create, contribute,
   // cover, match, claim, refund, withdrawal, and cancel all get the same

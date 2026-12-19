@@ -271,9 +271,17 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   27: "Excess refunds are not available yet. They open once the beneficiary has claimed, or the deadline has passed with the target met, so the final total is known.",
 };
 
-export function plainChainError(raw: string): string {
+export function plainChainError(raw: string, method?: string): string {
   const m = raw.match(/Error\(Contract, #(\d+)\)/);
   if (m) {
+    // #13 is ambiguous: Cuota's MatchAlreadyFunded, but also the
+    // token SAC's "trustline entry is missing" when a transfer
+    // recipient cannot hold the asset. Only fund_match raises
+    // Cuota's #13; on refund/claim/contribute paths it is the SAC
+    // one (pool 19, 2026-12-20: CCTP contributor with no Circle
+    // USDC trustline, refund transfer reverted #13).
+    if (Number(m[1]) === 13 && method && method !== "fund_match")
+      return "The receiving account cannot hold this bill's USDC yet: it has no trustline for that asset. The account owner must add the USDC trustline in their wallet first, then this can be retried. No money moved.";
     const text = CONTRACT_ERRORS[Number(m[1])];
     if (text) return text;
   }
