@@ -30,7 +30,7 @@ Post 5 (media: cover line on the bill)
 Short this month? Ask someone to cover your share. They pay through
 your link, the bill credits your line, and refund rights stay with
 whoever actually paid. No IOU spreadsheet, no organiser holding cash.
-Cross-chain USDC contributions are in testnet beta too.
+Cross-chain USDC contributions work too: Base Sepolia burn to Stellar pool credit, proven.
 
 Post 6 (media: Friendsgiving paid receipt)
 Real people, testnet money, honest about it. Friendsgiving: target 690,

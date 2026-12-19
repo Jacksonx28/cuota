@@ -279,7 +279,7 @@ cd scripts && node refund-keeper.mjs --dry-run
 cd scripts && node refund-keeper.mjs
 ```
 
-## Cross-chain contributions (CCTP, testnet beta)
+## Cross-chain contributions (CCTP, testnet)
 
 A bill created in Circle USDC (testnet) can be paid from Base Sepolia or
 Solana devnet. The payer burns USDC with `depositForBurnWithHook`:
@@ -296,14 +296,15 @@ flushes it the same way. No person or server holds the money; it moves
 forwarder to adapter to escrow inside one transaction, and the adapter
 has no admin, sweep, or redirect function.
 
-Honest state: adapter and relayer are deployed on testnet and the
-execute/reconcile logic is proven in unit tests with a mock forwarder
-and the real Cuota contract (27 + 2 tests), plus live rejection proofs
-(`prep/proof-cctp.json`, 8/8 rows: wiring, garbage rejected, well-formed
-message passes adapter parsing and fails only at Circle attestation).
-An end-to-end burn has not landed yet: testnet USDC and Base Sepolia ETH
-faucets are captcha/account gated, so that leg is labelled beta in the
-UI and small test amounts only.
+Proven end to end on testnet 2026-12-19: 1 USDC burned on Base Sepolia
+(`0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56`),
+Circle Iris attestation complete, site relayer submitted adapter
+`execute` on Stellar (`979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02`),
+pool 19 credited exactly 1 USDC to contributor GAWZFE…VICF
+(https://getcuota.vercel.app/pool/19?c=ccd3zv). Adapter
+`CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS`, current Cuota
+contract. Execute/reconcile also unit-proven; live rejection proofs in
+`prep/proof-cctp.json`. Testnet only, small test amounts.
 
 ## Not built yet
 - Muxed bill addresses for memo-free attribution (optional).

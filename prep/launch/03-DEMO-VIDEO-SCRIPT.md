@@ -81,7 +81,7 @@ Total 2:50 with cuts; trim match/cover to 10s and crowd scroll to
   notifications off, zoom set, captions planned.
 - Claim code for any live claim shot ready offline, never on screen.
 - Say testnet and test USDC once. Never say naira payout.
-- CCTP: mention only as "cross-chain contributions in testnet beta"
+- CCTP: show pool 19 CCTP credit (1 USDC, Base Sepolia burn hash in proof)
   if the burn proof has landed by recording day; otherwise omit.
 - Export 1080p, upload unlisted first, Jackson approves before public.
 - Thumbnail: PAID stamp on Friendsgiving, three words max.

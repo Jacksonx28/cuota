@@ -326,7 +326,7 @@ export function HowFlow() {
       </nav>
       <p className="flow2-note">
         An illustrative example on Stellar testnet. Test tokens have no cash
-        value. Cover links and cross-chain contributions (CCTP beta) feed the
+        value. Cover links and cross-chain contributions (CCTP) feed the
         same contract.
       </p>
     </div>

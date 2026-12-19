@@ -30,9 +30,9 @@ cancel before target refunds everyone. A contributor exit uses a
 waive, void if the target is met. A contributor can ask someone to
 cover their share through a cover link: the bill credits their line
 while refund and withdrawal rights stay with the payer. Cross-chain
-USDC contributions via Circle CCTP are built as a labelled testnet
-beta (adapter and relayer live, end-to-end burn pending a faucet
-claim). Lost claim codes can be rotated by
+USDC contributions via Circle CCTP are proven end to end on testnet:
+1 USDC burned on Base Sepolia, Circle attested, pool 19 credited on
+Stellar (hashes in proof section). Lost claim codes can be rotated by
 the organiser before claim without moving funds or changing the payee.
 
 Nigerian-led, global product: the group-collection behaviour is home
@@ -91,7 +91,7 @@ prep/SCENARIOS.md in repo.
 
 - Testnet only, test USDC from our own issuer, no real money moved.
 - No naira payout and no licensed off-ramp partner yet.
-- CCTP cross-chain contributions built as testnet beta: adapter deployed, relayer live, execute/reconcile unit-proven, end-to-end burn not yet landed (faucet-gated), labelled beta in UI.
+- CCTP cross-chain contributions proven end to end on testnet 2026-12-19: Base Sepolia burn 0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56 (1 USDC), Iris attestation complete, relay Stellar tx 979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02, pool 19 credited 1 USDC.
 - Muxed bill addresses and contribution credit passport deferred.
 - Cover-my-share links built and proven 2026-12-17 (prep/proof-cover.json, 13/13 fresh-wallet rows; refund and withdrawal rights follow the payer).
 - Sponsor service is single-instance with in-memory rate limits.

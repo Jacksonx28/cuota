@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * Cross-chain contributions via Circle CCTP (testnet beta).
+ * Cross-chain contributions via Circle CCTP (testnet).
  *
  * Compact step accordion: 1 approve, 2 burn, 3 relay. The payer burns
  * USDC on Base Sepolia or Solana devnet with hook data naming this
  * pool; Circle attests; the adapter mints and credits the pool in one
  * Stellar transaction. Honest state: adapter and relayer are deployed
  * and unit-proven, but an end-to-end testnet burn has not landed yet,
- * so the panel says beta and small amounts only.
+ * testnet, small amounts only.
  */
 
 import { useState } from "react";
@@ -258,7 +258,7 @@ export function CctpPanel({ pool }: { pool: Pool }) {
         <>
           <p className="cctp-warning" role="note">
             <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />{" "}
-            <strong>Testnet beta, small amounts only.</strong> Copy values
+            <strong>Testnet, small amounts only.</strong> Proven end to end: Base Sepolia burn, Circle attestation, pool credited. Copy values
             exactly, never retype: a wrong <code>mintRecipient</code> or{" "}
             <code>destinationCaller</code> strands funds permanently.
             Nobody holds the money; Circle mints and the adapter credits

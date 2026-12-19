@@ -63,5 +63,20 @@
   "finishedAt": "2026-12-17T15:19:35.523Z",
   "passed": 8,
   "total": 8,
-  "unproven": "End-to-end burn on Base Sepolia/Solana devnet + Circle attestation + mint: needs captcha-gated Circle faucet USDC and Base Sepolia ETH. Adapter execute/reconcile logic proven in unit tests with mock forwarder/transmitter and real Cuota (contracts/cctp-adapter)."
+  "endToEnd": {
+    "burnTxBaseSepolia": "0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56",
+    "burnAmountUsdc": 1,
+    "sourceDomain": 6,
+    "destinationDomain": 27,
+    "attestationStatus": "complete",
+    "relayStellarTx": "979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02",
+    "creditedStroops": "10000000",
+    "poolId": 19,
+    "poolUrl": "https://getcuota.vercel.app/pool/19?c=ccd3zv",
+    "contributor": "GAWZFEIEFRX35AEW7FXKJF37RUCYLPEPAVICZOW67DBVALB5WNBVVICF",
+    "adapterContractId": "CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS",
+    "cuotaContractId": "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E",
+    "creditedAt": "2026-12-19T08:44:25Z",
+    "poolAfter": "1 of 10 USDC, contributor line GAWZFE\u2026VICF via CCTP"
+  }
 }

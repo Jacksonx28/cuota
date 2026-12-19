@@ -33,7 +33,7 @@ contract-tagged links and keep their original terms.
    in, ticks terms, submits himself. Target submit date: 27 Dec, two
    days of buffer.
 
-Cover-my-share, CCTP testnet beta, and Jackson's redesign all shipped
+Cover-my-share, CCTP testnet, proven end to end, and Jackson's redesign all shipped
 live 2026-12-17. Optional extra gate: Jackson's faucet claim (Base
 Sepolia USDC + test ETH) to prove the CCTP burn end to end. Until then
-CCTP stays labelled beta everywhere, small test amounts only.
+CCTP proven end to end 2026-12-19 (pool 19, 1 USDC); testnet, small amounts.
