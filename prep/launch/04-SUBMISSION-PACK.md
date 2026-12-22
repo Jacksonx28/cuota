@@ -41,8 +41,12 @@ whose hash is stored on-chain. Sponsored reserves create their account
 at 0 XLM with a sponsored trustline, and a fee-bump transaction pays the
 claim fee, so claiming costs zero XLM, including for existing accounts
 without a trustline. A conditional matching tranche unlocks only if the
-group reaches a threshold, else it refunds to the matcher. Organiser
-cancel before target refunds everyone. A contributor exit uses a
+group reaches a threshold by the match deadline; a match that never
+unlocks refunds to the matcher after that deadline, and an unlocked
+match on a missed bill is freed by organiser cancel. The organiser
+can cancel while the target is unmet, including after a missed
+deadline, which refunds contributors and the matcher (pull-based,
+keeper-triggered) and pays the organiser nothing. A contributor exit uses a
 48-hour withdrawal delay that a majority vote of other contributors can
 waive, void if the target is met. A contributor can ask someone to
 cover their share through a cover link: the bill credits their line
@@ -59,8 +63,9 @@ until a licensed partner exists.
 
 Tech stack: Soroban smart contract (Rust, soroban-sdk), Stellar testnet,
 sponsored reserves (CAP-33), fee-bump transactions, Next.js frontend,
-Freighter wallet plus labelled demo wallet, contract events for the
-contributor list and My bills, sponsor service for zero-XLM onboarding.
+Freighter wallet plus labelled demo wallet, contract events and storage reads for
+the contributor list, receipts, and My bills, sponsor service for
+zero-XLM onboarding.
 
 Links:
 - Live app: https://getcuota.vercel.app
@@ -116,7 +121,9 @@ prep/SCENARIOS.md in repo.
 
 ## Honest not-built section
 
-- Testnet only, test USDC from our own issuer, no real money moved.
+- Testnet only, no real money moved. Demo bills use test USDC from
+  our own issuer, not Circle USDC; Circle USDC appears only in the
+  CCTP pool.
 - No naira payout and no licensed off-ramp partner yet.
 - CCTP cross-chain contributions proven end to end on testnet 2026-12-19: Base Sepolia burn 0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56 (1 USDC), Iris attestation complete, relay Stellar tx 979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02, pool 19 credited 1 USDC.
 - Muxed bill addresses and contribution credit passport deferred.
@@ -130,7 +137,8 @@ prep/SCENARIOS.md in repo.
 
 1. DONE: Freighter pass, Friendsgiving created and paid by Jackson.
 2. DONE: real pool claimed, proof hashes above.
-3. Launch thread posted by Jackson, link added to submission if asked.
+3. Launch thread: Jackson posts it himself (not yet confirmed posted),
+   link added to submission if asked.
 4. Demo video recorded, approved, uploaded, link added above.
 5. DoraHacks sign-in, wallet link, terms tick, submit: Jackson himself.
 6. Screenshot the submitted page, save it, note the time WAT.

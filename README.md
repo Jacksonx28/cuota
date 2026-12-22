@@ -15,7 +15,8 @@ classmates, teammates, or any group pool USDC toward one named bill
 contribution) into a Soroban escrow on Stellar. The contract can pay only
 the beneficiary named when the bill was created. There is no admin,
 redirect, or payee-change function. Anyone with the pool link can view
-the bill and pay a share; there is no account system.
+the bill, and pay a share with Freighter or the labelled demo wallet;
+there is no account system.
 
 ## Scoreboard (Stellar testnet, honest labels)
 
@@ -28,20 +29,22 @@ the bill and pay a share; there is no account system.
 | 0 XLM | Beneficiary claim cost. Sponsored account, sponsored trustline, fee-bump pays the fee. | [Zero-XLM claim tx](https://stellar.expert/explorer/testnet/tx/8d8e584bac69d82c8e46c76f55550e7da7126b2cb90c666e70286211defadf91) (original rehearsal contract, see proof below) |
 | 31 + 2 tests, 22/22 back-test | Contract tests plus a fresh-wallet end-to-end back-test through the live APIs. | `contracts/`, `prep/proof-backtest.json` |
 
-## Judges start here (3 minutes)
+## Judges start here (about 3 minutes)
 
 1. **0:00 Watch the refusal first.** Demo video, 2:02, refusal in the
    opening seconds: [youtu.be/qAR3eAkzJkg](https://youtu.be/qAR3eAkzJkg)
-2. **2:00 Open the real bill.** Friendsgiving, paid 981 of 690, every
+2. **2:05 Open the real bill.** Friendsgiving, paid 981 of 690, every
    contributor line links to its transaction:
    [getcuota.vercel.app/pool/1](https://getcuota.vercel.app/pool/1)
-3. **2:30 Try it with no wallet.** Live app, labelled demo wallet built
+3. **2:35 Try it with no wallet.** Live app, labelled demo wallet built
    in, create a bill and pay a share:
    [getcuota.vercel.app](https://getcuota.vercel.app)
 
 The judge path, adversarial order: organiser cannot claim (no function
 exists), wrong wallet or wrong code is refused by the contract, a missed
-target refunds everyone without anyone begging the organiser, then the
+target refunds contributors via the keeper without anyone begging the
+organiser (an unlocked match on a missed bill needs the organiser to
+cancel to release the match refund), then the
 beneficiary claims at zero XLM.
 
 ## Verify in 60 seconds (no keys)
@@ -74,7 +77,7 @@ pro-rata excess refund protects every bill on the current contract).
 | Fee-bump transaction | Sponsor pays the claim fee; beneficiary signs only their own claim, validated before wrapping | `app/src/app/api/sponsor/claim/route.ts` |
 | Circle CCTP adapter | Validates the attested burn message on-chain, calls the forwarder, measures the minted delta, credits the pool in one transaction | `contracts/cctp-adapter/src/lib.rs`, relayer `app/src/app/api/cctp/relay/route.ts` |
 | Contract events + storage reads | Contributor lines, receipts, and My bills read from chain state, not a database of record | `app/src/lib/cuota.ts` |
-| Keepers | Auto-refund keeper triggers owed refunds hourly; TTL keeper extends storage every 48 hours so idle bills do not archive during judging | `scripts/refund-keeper.mjs`, `scripts/ttl-keeper.mjs` |
+| Keepers | Auto-refund keeper triggers owed refunds hourly; TTL keeper extends storage every 48 hours, before entries archive during judging | `scripts/refund-keeper.mjs`, `scripts/ttl-keeper.mjs` |
 
 ## Judging criteria map
 
@@ -82,14 +85,14 @@ pro-rata excess refund protects every bill on the current contract).
 |---|---|
 | Working product (30) | Live app with demo wallet, demo video, `node scripts/verify.mjs` PASS lines, proof tables below |
 | Innovation (25) | Immutable named-payee escrow plus zero-XLM sponsored claim, conditional matching, cover-my-share, pro-rata excess refund, CCTP crediting into the same pool |
-| Market fit (25) | Friendsgiving: 3 real people paid a real group bill and the beneficiary claimed. Scripted stress is labelled separately and is not the market-fit claim |
+| Market fit (25) | Friendsgiving: 3 real people paid a real group bill with testnet money and the beneficiary claimed. Scripted stress is labelled separately and is not the market-fit claim |
 | Code quality (20) | 31 + 2 contract tests, fresh-wallet proof scripts in `scripts/`, machine-readable records in `prep/proof*.json`, honest limits below |
 
 ## Costs
 
 The beneficiary needs zero XLM: the sponsor pays account and trustline
 reserves and the claim fee. Contributors pay their own Stellar fees
-(fractions of a cent on testnet). The refund keeper runs hourly and the
+(testnet XLM in this deployment). The refund keeper runs hourly and the
 TTL keeper every 48 hours through judging; most runs send nothing and
 cost nothing beyond testnet rent when entries need extending.
 
@@ -112,6 +115,9 @@ cost nothing beyond testnet rent when entries need extending.
   claim. Rotation changes only the code hash, never the beneficiary,
   target, or funds. If the organiser and the code are both gone, the
   claim cannot be made; that is the cost of no admin function.
+- Refund and excess transfers need the recipient to hold a trustline
+  for the pool token; without one the transfer cannot land and the
+  keeper retries hourly until it exists (pool 19 proved this).
 - Cuota does not pay naira. Bank conversion is the beneficiary's own
   off-ramp step until a licensed anchor or off-ramp partner exists.
 
@@ -120,7 +126,7 @@ cost nothing beyond testnet rent when entries need extending.
 Any group split across cities and countries who already collect money over
 chat for one specific bill, and who need the collection to be trustless:
 contributors can see the bill fill, the organiser cannot touch the pot, and
-the beneficiary can claim without ever buying XLM.
+the beneficiary can claim through the sponsored flow without buying XLM.
 
 ## How it works
 
@@ -134,7 +140,10 @@ the beneficiary can claim without ever buying XLM.
    Covered money counts toward the target and any matching threshold. A
    friend can prefund a
    conditional matching tranche that unlocks only if the group raises a
-   threshold amount by a date, and refunds to the matcher if it does not.
+   threshold amount by the match deadline; a match that never unlocks
+   refunds to the matcher after that deadline. If it unlocks but the
+   bill still misses its target, the organiser cancels to release the
+   match refund (see Plain limits).
 3. When the target is met, the beneficiary claims exactly the target
    amount with their account signature plus the claim code. Sponsored
    reserves create their account at 0 XLM with a sponsored trustline,
@@ -144,10 +153,11 @@ the beneficiary can claim without ever buying XLM.
    cover payers, and an unlocked matcher by their share), pull-based
    and idempotent, once the bill is claimed or the deadline passes
    with the target met. Bills created on earlier contracts keep their
-   original terms; excess refund protects every new bill.
+   original terms; excess refund applies to bills on the current contract.
 4. If the deadline passes short, refunds are pull-based and idempotent:
-   anyone can trigger them, funds go only to each contributor, and a
-   repeat call pays zero.
+   anyone can trigger them (the refund keeper does, hourly), funds go
+   only to each contributor's wallet on Stellar, a repeat call pays
+   zero, and the contributor needs a trustline for the pool token.
 
 ## Testnet proof
 
@@ -215,8 +225,9 @@ vote on the payer's exit; the payer withdrew the covered share after a
 majority vote waiver. Contract tests 25/25.
 
 Cover-my-share proof hashes belong to the cover contract below
-(2026-12-17, superseded the same day by the current contract above,
-which carries the same cover code plus CCTP crediting):
+(2026-12-17, superseded later that day by the CCTP contract above;
+the current contract carries the same cover code plus CCTP crediting
+and excess refund):
 
 | Item | Value |
 |---|---|
@@ -317,8 +328,9 @@ Contract tests:
 cd contracts && cargo test --lib
 ```
 
-Reproduce the testnet proof (generates fresh testnet keys, friendbot
-funded, secrets written to a gitignored local file):
+Reproduce the original testnet proof (generates fresh testnet keys,
+friendbot funded, secrets written to a gitignored local file; note it
+overwrites `prep/proof.json` with the fresh run):
 
 ```bash
 cd scripts && npm install && node prove.mjs
@@ -343,7 +355,7 @@ per-pool Open Graph metadata.
 TTL keeper: Soroban entries archive when their TTL runs out, and an
 idle bill gets no writes to extend it. `scripts/ttl-keeper.mjs`
 enumerates pools across the current and every legacy contract,
-reads each entry's remaining TTL, bumps anything under 100k ledgers
+reads each entry's remaining TTL, bumps anything under 200k ledgers
 to 500k (about 29 days) with `ExtendFootprintTtl`, and attempts
 `RestoreFootprint` for anything already archived. It is idempotent
 (long-lived entries are skipped) and supports `--dry-run`. First
@@ -385,8 +397,11 @@ cd scripts && node refund-keeper.mjs
 
 ## Cross-chain contributions (CCTP, testnet)
 
-A bill created in Circle USDC (testnet) can be paid from Base Sepolia or
-Solana devnet. The payer burns USDC with `depositForBurnWithHook`:
+A bill created in Circle USDC (testnet) can be paid by a CCTP burn.
+The adapter accepts Base Sepolia (domain 6) and Solana devnet
+(domain 5) source messages; the proven end-to-end path and the site
+burn parameters are Base Sepolia. Solana devnet is adapter-supported,
+not yet proven live. The payer burns USDC with `depositForBurnWithHook`:
 destination domain 27 (Stellar), mintRecipient and destinationCaller both
 set to Circle's CctpForwarder raw id, and hook data naming the Cuota
 adapter plus a payload with the pool id, contributor, and fallback
@@ -394,7 +409,9 @@ address. Circle attests; anyone (the site relayer does it for you) calls
 the adapter's `execute(message, attestation)`, which validates the whole
 message on-chain, calls the forwarder, measures the minted delta, and
 credits the pool in the same Stellar transaction. If the bill has
-closed, the money returns to the fallback address instead. If a mint is
+closed, the money goes to the fallback address on Stellar instead
+(not back to the source chain; the fallback needs a Circle USDC
+trustline to receive it). If a mint is
 submitted directly, bypassing the adapter flow, `reconcile(message)`
 flushes it the same way. No person or server holds the money; it moves
 forwarder to adapter to escrow inside one transaction, and the adapter
@@ -422,5 +439,5 @@ Built during Stellar Hacks: Full Orbit (started 2026-12-15). The escrow
 contract, sponsored zero-XLM claim flow, and frontend are original work for
 this event, using the public Soroban SDK, Stellar JS SDK, Next.js, and
 Font Awesome under their licences. AI assistance was used during
-development; all claims above are backed by the testnet transactions in
-`prep/proof.json`.
+development; claims above are backed by the testnet transactions in the
+`prep/proof*.json` records and re-readable with `scripts/verify.mjs`.
