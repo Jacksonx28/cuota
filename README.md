@@ -1,15 +1,117 @@
 # Cuota
 
+**A group bill where the organiser never touches the money, the named
+beneficiary claims at zero XLM, and a missed target refunds everyone
+automatically.**
+
 Everyone pays their share. Nobody holds the money.
 
-Cuota lets family, friends, classmates, teammates, or any group pool USDC
-toward one named bill: rent, school fees, a hospital bill, a trip, an event
-levy, a wedding contribution. Anyone with the pool link can view the bill
-and pay their share; there is no account system. The money sits in a Soroban escrow
-contract on Stellar, not in the organiser's account. The contract can pay
-only the beneficiary named when the bill was created. There is no admin,
-redirect, or payee-change function. If the target is missed by the deadline,
-every contributor is refunded.
+Today the organiser holds the pot in a personal account and refunds are
+manual, if they happen at all. Cuota removes the holder: family, friends,
+classmates, teammates, or any group pool USDC toward one named bill
+(rent, school fees, a hospital bill, a trip, a levy, a wedding
+contribution) into a Soroban escrow on Stellar. The contract can pay only
+the beneficiary named when the bill was created. There is no admin,
+redirect, or payee-change function. Anyone with the pool link can view
+the bill and pay a share; there is no account system.
+
+## Scoreboard (Stellar testnet, honest labels)
+
+| Number | What it means | Receipt |
+|---|---|---|
+| 3 real people, 981 claimed | Friendsgiving: target 690, paid 312 + 269 + 400 covering a friend's share, beneficiary claimed 981 under that bill's original terms. Real people, testnet money. | [Bill](https://getcuota.vercel.app/pool/1), [claim tx](https://stellar.expert/explorer/testnet/tx/aed071f336b43cb1e3bdaeefc1056861b4ce2406fc767f315513c6f3a979d3de) |
+| 75 stress wallets, 4,698.11 test USDC, zero failures | 5 scripted crowd pools (exact fill, match + cover, missed refunds, overfund excess, cancelled refunds). Scripted stress, not real users, never counted as market fit. | Pools [8](https://getcuota.vercel.app/pool/8?c=ccd3zv), [9](https://getcuota.vercel.app/pool/9?c=ccd3zv), [10](https://getcuota.vercel.app/pool/10?c=ccd3zv), [11](https://getcuota.vercel.app/pool/11?c=ccd3zv), [12](https://getcuota.vercel.app/pool/12?c=ccd3zv), `prep/proof-crowd-pools.json` |
+| 690 claimed, 291 returned | Overfund proof on the current contract: raised 981 against 690, beneficiary claimed exactly 690, excess returned pro-rata 92.55 + 79.80 + 118.65. | [Claim tx](https://stellar.expert/explorer/testnet/tx/9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e), `prep/proof-excess.json` |
+| CCTP burn to auto-refund, closed | 1 Circle USDC burned on Base Sepolia, credited to Stellar pool 19, target missed, refund landed back automatically. Full loop, testnet. | [Burn](https://sepolia.basescan.org/tx/0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56), [credit](https://stellar.expert/explorer/testnet/tx/979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02), [refund](https://stellar.expert/explorer/testnet/tx/108fc8244b3ab1e0ac2be1cadf93b6696ac98646579de29ab65a9b6777b52757) |
+| 0 XLM | Beneficiary claim cost. Sponsored account, sponsored trustline, fee-bump pays the fee. | [Zero-XLM claim tx](https://stellar.expert/explorer/testnet/tx/8d8e584bac69d82c8e46c76f55550e7da7126b2cb90c666e70286211defadf91) (original rehearsal contract, see proof below) |
+| 31 + 2 tests, 22/22 back-test | Contract tests plus a fresh-wallet end-to-end back-test through the live APIs. | `contracts/`, `prep/proof-backtest.json` |
+
+## Judges start here (3 minutes)
+
+1. **0:00 Watch the refusal first.** Demo video, 2:02, refusal in the
+   opening seconds: [youtu.be/qAR3eAkzJkg](https://youtu.be/qAR3eAkzJkg)
+2. **2:00 Open the real bill.** Friendsgiving, paid 981 of 690, every
+   contributor line links to its transaction:
+   [getcuota.vercel.app/pool/1](https://getcuota.vercel.app/pool/1)
+3. **2:30 Try it with no wallet.** Live app, labelled demo wallet built
+   in, create a bill and pay a share:
+   [getcuota.vercel.app](https://getcuota.vercel.app)
+
+The judge path, adversarial order: organiser cannot claim (no function
+exists), wrong wallet or wrong code is refused by the contract, a missed
+target refunds everyone without anyone begging the organiser, then the
+beneficiary claims at zero XLM.
+
+## Verify in 60 seconds (no keys)
+
+One command re-reads live testnet contract state by RPC simulation and
+prints PASS/FAIL lines: Friendsgiving settled, excess returned exactly
+291, missed and cancelled crowd pools refunded to zero, CCTP pool
+credited then auto-refunded, organiser claim refused with contract
+error 10. Nothing is signed or sent.
+
+```bash
+cd scripts && npm install && node verify.mjs
+```
+
+Proof hashes with explorer links are in the scoreboard above and the
+full proof tables below, each hash under the contract it belongs to:
+current contract `CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E`,
+CCTP adapter `CALSSBVQM37XP4W6UTOZAZLBYVHA3YOZBS2UKV2JITBFE65VLOC7LXPS`,
+Friendsgiving on legacy contract
+`CAELUOYAEI4IQRJQJVIC5XCQED2XDDS6QVFNAYSXKEYSNVZUAKY24V5B` under its
+original terms (beneficiary claimed the full 981, excess included;
+pro-rata excess refund protects every bill on the current contract).
+
+## Stellar primitives, load-bearing
+
+| Primitive | What it does in Cuota | Where |
+|---|---|---|
+| Soroban escrow contract | Holds the pot, immutable beneficiary, no admin or redirect function, all-or-nothing target, pull refunds, matching tranche, cover-my-share, excess refund | `contracts/cuota/src/lib.rs` |
+| Sponsored reserves (CAP-33) | Creates the beneficiary account at 0 XLM with a sponsored USDC trustline | `app/src/app/api/sponsor/onboard/route.ts` |
+| Fee-bump transaction | Sponsor pays the claim fee; beneficiary signs only their own claim, validated before wrapping | `app/src/app/api/sponsor/claim/route.ts` |
+| Circle CCTP adapter | Validates the attested burn message on-chain, calls the forwarder, measures the minted delta, credits the pool in one transaction | `contracts/cctp-adapter/src/lib.rs`, relayer `app/src/app/api/cctp/relay/route.ts` |
+| Contract events + storage reads | Contributor lines, receipts, and My bills read from chain state, not a database of record | `app/src/lib/cuota.ts` |
+| Keepers | Auto-refund keeper triggers owed refunds hourly; TTL keeper extends storage every 48 hours so idle bills do not archive during judging | `scripts/refund-keeper.mjs`, `scripts/ttl-keeper.mjs` |
+
+## Judging criteria map
+
+| Criterion | Where to see it |
+|---|---|
+| Working product (30) | Live app with demo wallet, demo video, `node scripts/verify.mjs` PASS lines, proof tables below |
+| Innovation (25) | Immutable named-payee escrow plus zero-XLM sponsored claim, conditional matching, cover-my-share, pro-rata excess refund, CCTP crediting into the same pool |
+| Market fit (25) | Friendsgiving: 3 real people paid a real group bill and the beneficiary claimed. Scripted stress is labelled separately and is not the market-fit claim |
+| Code quality (20) | 31 + 2 contract tests, fresh-wallet proof scripts in `scripts/`, machine-readable records in `prep/proof*.json`, honest limits below |
+
+## Costs
+
+The beneficiary needs zero XLM: the sponsor pays account and trustline
+reserves and the claim fee. Contributors pay their own Stellar fees
+(fractions of a cent on testnet). The refund keeper runs hourly and the
+TTL keeper every 48 hours through judging; most runs send nothing and
+cost nothing beyond testnet rent when entries need extending.
+
+## Plain limits
+
+- Testnet only. No real money has moved.
+- Demo bills use a test USDC-like asset from our own testnet issuer,
+  honestly labelled, not Circle USDC. Circle USDC appears only in the
+  CCTP pool. The contract stores the token per pool, so the real USDC
+  SAC drops in unchanged.
+- Unlocked-match edge case: if a matching tranche unlocks but the
+  effective total still misses the target at deadline, the match refund
+  path returns 0 until the organiser cancels, which frees the full
+  match refund (cancel has no deadline check). No live pool is in that
+  state. The one-line contract fix is a post-hackathon change, because
+  redeploying now would churn the adapter wiring and every proof hash
+  days before submission.
+- Lost claim code: the code is saved in the organiser's browser and
+  shown only to the organiser wallet; the organiser can rotate it before
+  claim. Rotation changes only the code hash, never the beneficiary,
+  target, or funds. If the organiser and the code are both gone, the
+  claim cannot be made; that is the cost of no admin function.
+- Cuota does not pay naira. Bank conversion is the beneficiary's own
+  off-ramp step until a licensed anchor or off-ramp partner exists.
 
 ## Who it is for
 
@@ -245,7 +347,7 @@ to 500k (about 29 days) with `ExtendFootprintTtl`, and attempts
 (long-lived entries are skipped) and supports `--dry-run`. First
 real run 2026-12-18: 85 entries tracked across six generations, 45
 bumped (remaining 73k-82k to 500k ledgers), 40 skipped, none
-archived, about 191 testnet XLM in rent fees. Run weekly through
+archived, about 191 testnet XLM in rent fees. Run every 48 hours through
 judging; the sponsor key comes from `SPONSOR_SECRET` or
 `app/.env.local` and is never printed.
 
@@ -311,7 +413,6 @@ contract. Execute/reconcile also unit-proven; live rejection proofs in
 - Contribution credit passport (deferred).
 - Naira payout. Cuota does not pay naira today; that needs a licensed
   anchor or off-ramp partner and is not claimed anywhere in the product.
-- A real pool with real contributors before the deadline.
 
 ## Originality
 

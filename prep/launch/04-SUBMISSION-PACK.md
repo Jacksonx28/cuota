@@ -8,8 +8,25 @@ presses submit himself. Muse never does those steps.
 
 Title: Cuota
 Tagline: Everyone pays their share. Nobody holds the money.
+Demo video (public, uploaded 21 Dec 2026): https://youtu.be/qAR3eAkzJkg
 
 Description:
+A group bill where the organiser never touches the money, the named
+beneficiary claims at zero XLM, and a missed target refunds everyone
+automatically.
+
+Scoreboard (Stellar testnet, honest labels): 3 real people paid the
+Friendsgiving bill 981 against a 690 target and the beneficiary
+claimed. Separately, 5 scripted crowd pools, 75 stress wallets,
+4,698.11 test USDC into escrow, zero failures (scripted stress, not
+real users). Overfund proof: beneficiary claimed exactly 690, excess
+291 returned pro-rata. CCTP loop closed: 1 Circle USDC burned on Base
+Sepolia, credited to Stellar pool 19, target missed, auto-refund
+landed back.
+
+Today the organiser holds the pot in a personal account and refunds
+are manual. Cuota removes the holder.
+
 Cuota lets family, friends, classmates, teammates, or any group pool
 USDC toward one named bill: rent, school fees, a hospital bill, a trip,
 an event levy, a wedding contribution. Anyone with the pool link can
@@ -49,9 +66,19 @@ Links:
 - Live app: https://getcuota.vercel.app
 - Repo: https://github.com/Jacksonx28/cuota
 - How it works: https://getcuota.vercel.app/how-it-works
-- Demo video: [add after recording, step 3]
+- Demo video (2:02, refusal first): https://youtu.be/qAR3eAkzJkg
 - Real pool (Friendsgiving, claimed): https://getcuota.vercel.app/pool/1
 - Crowd stress pools (scripted, labelled): pool 8 exact fill, pool 9 match+cover, pool 10 missed refunds, pool 11 overfund excess, pool 12 cancelled refunds, all ?c=ccd3zv
+
+Verify in 60 seconds, no keys: clone the repo, then
+cd scripts && npm install && node verify.mjs
+Read-only RPC simulation prints PASS lines for Friendsgiving settled,
+excess returned exactly 291, missed and cancelled crowd pools
+refunded, CCTP pool credited then auto-refunded, organiser claim
+refused (contract error 10). Criteria map and evidence table are at
+the top of the repo README: Working product 30, Innovation 25,
+Market fit 25 (Friendsgiving real people, stress labelled apart),
+Code quality 20.
 
 Contract ID (Stellar testnet):
 CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E
@@ -94,7 +121,9 @@ prep/SCENARIOS.md in repo.
 - CCTP cross-chain contributions proven end to end on testnet 2026-12-19: Base Sepolia burn 0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56 (1 USDC), Iris attestation complete, relay Stellar tx 979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02, pool 19 credited 1 USDC.
 - Muxed bill addresses and contribution credit passport deferred.
 - Cover-my-share links built and proven 2026-12-17 (prep/proof-cover.json, 13/13 fresh-wallet rows; refund and withdrawal rights follow the payer).
-- Sponsor service is single-instance with in-memory rate limits.
+- Sponsor service rate limits are durable (Upstash) in production.
+- Unlocked-match edge case: match unlocked but target missed at deadline needs organiser cancel to free the match refund (cancel has no deadline check, then match refunds in full). No live pool in that state; one-line fix post-hackathon to avoid adapter and proof churn before submission.
+- Costs: sponsor pays beneficiary reserves and claim fee, beneficiary zero XLM; refund keeper hourly, TTL keeper every 48 hours through judging.
 - Jackson's redesign shipped live 2026-12-17 (scroll story, receipt studio, mobile drawer).
 
 ## Jackson-only checklist
