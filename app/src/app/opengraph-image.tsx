@@ -32,7 +32,7 @@ export default function OgImage() {
             }}
           >
             Pool USDC toward one named bill. Paid to the beneficiary, or
-            refunded to everyone.
+            contributors refund via the keeper.
           </div>
         </div>
         <div

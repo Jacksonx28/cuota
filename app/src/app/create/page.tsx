@@ -82,7 +82,7 @@ export default function CreatePage() {
       e.target = "Set a target above zero, in USDC, up to 7 decimal places.";
     if (!deadline || new Date(deadline).getTime() <= Date.now())
       e.deadline =
-        "Pick a deadline in the future. Miss it and everyone is refunded.";
+        "Pick a deadline in the future. Miss the target and contributors refund automatically via the keeper.";
     if (useMatch) {
       const ma = Number(matchAmount);
       const mt = Number(matchThreshold);
@@ -290,8 +290,11 @@ export default function CreatePage() {
             <div className="field">
               <label htmlFor="target">Target (USDC)</label>
               <p className="hint" id="target-hint">
-                All or nothing. Reach it by the deadline or everyone is
-                refunded. The beneficiary claims exactly this target; if
+                All or nothing. Reach it by the deadline or contributors
+                refund automatically via the keeper. One edge case: if a
+                match unlocks but the bill still misses, the organiser
+                cancels to release the match refund. The beneficiary claims
+                exactly this target; if
                 the group overfunds, the excess returns to contributors
                 pro-rata.
               </p>

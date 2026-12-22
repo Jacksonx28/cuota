@@ -24,7 +24,7 @@ const siteUrl =
       : "http://localhost:3000");
 const title = "Cuota: everyone pays their share, nobody holds the money";
 const description =
-  "Family, friends, or any group with the link pool USDC toward one named bill. A Soroban escrow on Stellar releases it only to the named beneficiary, or refunds everyone if the target is missed.";
+  "Family, friends, or any group with the link pool USDC toward one named bill. A Soroban escrow on Stellar releases it only to the named beneficiary, or contributors refund automatically via the keeper if the target is missed.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

@@ -39,7 +39,7 @@ const steps = [
   {
     icon: faHandHoldingHeart,
     title: "Matching, only if the group is serious",
-    body: "A matcher can pledge an amount that unlocks only when everyone else reaches a threshold. Hit it and the match counts toward the target automatically. Miss it and the match refunds to the matcher. No promises, no chasing.",
+    body: "A matcher can pledge an amount that unlocks only when everyone else reaches a threshold. Hit it and the match counts toward the target automatically. Miss the threshold and the match refunds to the matcher. If the match unlocks but the bill still misses its target, the organiser cancels to release the match refund. No promises, no chasing.",
   },
   {
     icon: faKey,
@@ -49,7 +49,7 @@ const steps = [
   {
     icon: faRotateLeft,
     title: "Missed target, money back",
-    body: "If the deadline passes below target, the contract refuses the payout. Anyone can trigger refunds, which go back to the exact wallets that contributed. The organiser never holds the pot, so there is nobody to chase.",
+    body: "If the deadline passes below target, the contract refuses the payout. Contributors refund automatically via the keeper, and anyone can also trigger refunds manually; they go back to the exact wallets that contributed. One edge case: an unlocked match on a missed bill needs the organiser to cancel to release the match refund. The organiser never holds the pot, so there is nobody to chase.",
   },
   {
     icon: faDoorOpen,

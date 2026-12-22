@@ -47,7 +47,7 @@ export async function generateMetadata({
   const phase = poolPhase(pool);
   const description =
     phase === "open" || phase === "funded-open"
-      ? `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed everyone is refunded.`
+      ? `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected. Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed contributors refund automatically via the keeper (an unlocked match on a missed bill needs the organiser to cancel to release the match refund).`
       : phase === "claimed"
         ? `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected and claimed by the beneficiary. Every share is on the receipt.`
         : phase === "claimable"

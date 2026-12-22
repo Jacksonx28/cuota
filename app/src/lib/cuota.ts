@@ -834,7 +834,7 @@ export function shareText(pool: Pool, url: string): string {
   return [
     `Cuota bill: ${pool.title}`,
     `${fmtUsdc(pool.raisedUsdc)} of ${fmtUsdc(pool.targetUsdc)} USDC collected, ${fmtUsdc(left)} to go.`,
-    `Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed everyone is refunded.`,
+    `Anyone with this link can pay their share. The organiser cannot touch the money, and if the target is missed contributors refund automatically via the keeper.`,
     url,
   ].join("\n");
 }
