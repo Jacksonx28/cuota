@@ -4,6 +4,8 @@
 beneficiary claims at zero XLM, and a missed target refunds everyone
 automatically.**
 
+Contributors refund automatically via the keeper on a missed target. One edge case: if a match unlocks but the bill still misses its target, the organiser cancels to release the match refund (see Limits).
+
 Everyone pays their share. Nobody holds the money.
 
 Today the organiser holds the pot in a personal account and refunds are
@@ -22,7 +24,7 @@ the bill and pay a share; there is no account system.
 | 3 real people, 981 claimed | Friendsgiving: target 690, paid 312 + 269 + 400 covering a friend's share, beneficiary claimed 981 under that bill's original terms. Real people, testnet money. | [Bill](https://getcuota.vercel.app/pool/1), [claim tx](https://stellar.expert/explorer/testnet/tx/aed071f336b43cb1e3bdaeefc1056861b4ce2406fc767f315513c6f3a979d3de) |
 | 75 stress wallets, 4,698.11 test USDC, zero failures | 5 scripted crowd pools (exact fill, match + cover, missed refunds, overfund excess, cancelled refunds). Scripted stress, not real users, never counted as market fit. | Pools [8](https://getcuota.vercel.app/pool/8?c=ccd3zv), [9](https://getcuota.vercel.app/pool/9?c=ccd3zv), [10](https://getcuota.vercel.app/pool/10?c=ccd3zv), [11](https://getcuota.vercel.app/pool/11?c=ccd3zv), [12](https://getcuota.vercel.app/pool/12?c=ccd3zv), `prep/proof-crowd-pools.json` |
 | 690 claimed, 291 returned | Overfund proof on the current contract: raised 981 against 690, beneficiary claimed exactly 690, excess returned pro-rata 92.55 + 79.80 + 118.65. | [Claim tx](https://stellar.expert/explorer/testnet/tx/9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e), `prep/proof-excess.json` |
-| CCTP burn to auto-refund, closed | 1 Circle USDC burned on Base Sepolia, credited to Stellar pool 19, target missed, refund landed back automatically. Full loop, testnet. | [Burn](https://sepolia.basescan.org/tx/0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56), [credit](https://stellar.expert/explorer/testnet/tx/979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02), [refund](https://stellar.expert/explorer/testnet/tx/108fc8244b3ab1e0ac2be1cadf93b6696ac98646579de29ab65a9b6777b52757) |
+| CCTP burn to auto-refund, closed | 1 Circle USDC burned on Base Sepolia, credited to Stellar pool 19, target missed, and the 1 USDC was refunded to the contributor on Stellar (not back to Base). Full loop, testnet. | [Burn](https://sepolia.basescan.org/tx/0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56), [credit](https://stellar.expert/explorer/testnet/tx/979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02), [refund](https://stellar.expert/explorer/testnet/tx/108fc8244b3ab1e0ac2be1cadf93b6696ac98646579de29ab65a9b6777b52757) |
 | 0 XLM | Beneficiary claim cost. Sponsored account, sponsored trustline, fee-bump pays the fee. | [Zero-XLM claim tx](https://stellar.expert/explorer/testnet/tx/8d8e584bac69d82c8e46c76f55550e7da7126b2cb90c666e70286211defadf91) (original rehearsal contract, see proof below) |
 | 31 + 2 tests, 22/22 back-test | Contract tests plus a fresh-wallet end-to-end back-test through the live APIs. | `contracts/`, `prep/proof-backtest.json` |
 

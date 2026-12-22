@@ -13,7 +13,7 @@ Demo video (public, uploaded 21 Dec 2026): https://youtu.be/qAR3eAkzJkg
 Description:
 A group bill where the organiser never touches the money, the named
 beneficiary claims at zero XLM, and a missed target refunds everyone
-automatically.
+automatically. Contributors refund via the keeper; if a match unlocks but the bill still misses, the organiser cancels to release the match refund.
 
 Scoreboard (Stellar testnet, honest labels): 3 real people paid the
 Friendsgiving bill 981 against a 690 target and the beneficiary
@@ -21,8 +21,8 @@ claimed. Separately, 5 scripted crowd pools, 75 stress wallets,
 4,698.11 test USDC into escrow, zero failures (scripted stress, not
 real users). Overfund proof: beneficiary claimed exactly 690, excess
 291 returned pro-rata. CCTP loop closed: 1 Circle USDC burned on Base
-Sepolia, credited to Stellar pool 19, target missed, auto-refund
-landed back.
+Sepolia, credited to Stellar pool 19, target missed, the 1 USDC was
+refunded to the contributor on Stellar (not back to Base).
 
 Today the organiser holds the pot in a personal account and refunds
 are manual. Cuota removes the holder.
@@ -34,7 +34,7 @@ view the bill and pay their share. Funds sit in a Soroban escrow
 contract on Stellar, not in the organiser's account. The contract pays
 only the beneficiary named at creation; there is no admin, redirect, or
 payee-change function. If the target is missed by the deadline, every
-contributor is refunded automatically.
+contributor is refunded automatically via the keeper. One edge case: if a match unlocks but the bill still misses its target, the organiser cancels to release the match refund.
 
 The beneficiary claims with their account signature plus a claim code
 whose hash is stored on-chain. Sponsored reserves create their account
