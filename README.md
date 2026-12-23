@@ -32,7 +32,7 @@ there is no account system.
 ## Judges start here (about 3 minutes)
 
 1. **0:00 Watch the refusal first.** Demo video, 2:02, refusal in the
-   opening seconds: [youtu.be/qAR3eAkzJkg](https://youtu.be/qAR3eAkzJkg)
+   opening seconds: [youtu.be/B8S-mBV3d30](https://youtu.be/B8S-mBV3d30)
 2. **2:05 Open the real bill.** Friendsgiving, paid 981 of 690, every
    contributor line links to its transaction:
    [getcuota.vercel.app/pool/1](https://getcuota.vercel.app/pool/1)

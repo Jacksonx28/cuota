@@ -8,7 +8,7 @@ presses submit himself. Muse never does those steps.
 
 Title: Cuota
 Tagline: Everyone pays their share. Nobody holds the money.
-Demo video (public, uploaded 21 Dec 2026): https://youtu.be/qAR3eAkzJkg
+Demo video (public, uploaded 21 Dec 2026): https://youtu.be/B8S-mBV3d30
 
 Description:
 A group bill where the organiser never touches the money, the named
@@ -71,7 +71,7 @@ Links:
 - Live app: https://getcuota.vercel.app
 - Repo: https://github.com/Jacksonx28/cuota
 - How it works: https://getcuota.vercel.app/how-it-works
-- Demo video (2:02, refusal first): https://youtu.be/qAR3eAkzJkg
+- Demo video (2:02, refusal first): https://youtu.be/B8S-mBV3d30
 - Real pool (Friendsgiving, claimed): https://getcuota.vercel.app/pool/1
 - Crowd stress pools (scripted, labelled): pool 8 exact fill, pool 9 match+cover, pool 10 missed refunds, pool 11 overfund excess, pool 12 cancelled refunds, all ?c=ccd3zv
 
