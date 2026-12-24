@@ -23,7 +23,7 @@ there is no account system.
 | Number | What it means | Receipt |
 |---|---|---|
 | 3 real people, 981 claimed | Friendsgiving: target 690, paid 312 + 269 + 400 covering a friend's share, beneficiary claimed 981 under that bill's original terms. Real people, testnet money. | [Bill](https://getcuota.vercel.app/pool/1), [claim tx](https://stellar.expert/explorer/testnet/tx/aed071f336b43cb1e3bdaeefc1056861b4ce2406fc767f315513c6f3a979d3de) |
-| 75 stress wallets, 4,698.11 test USDC, zero failures | 5 scripted crowd pools (exact fill, match + cover, missed refunds, overfund excess, cancelled refunds). Scripted stress, not real users, never counted as market fit. | Pools [8](https://getcuota.vercel.app/pool/8?c=ccd3zv), [9](https://getcuota.vercel.app/pool/9?c=ccd3zv), [10](https://getcuota.vercel.app/pool/10?c=ccd3zv), [11](https://getcuota.vercel.app/pool/11?c=ccd3zv), [12](https://getcuota.vercel.app/pool/12?c=ccd3zv), `prep/proof-crowd-pools.json` |
+| 95 stress wallets, 5,751.62 test USDC, zero failures | 6 scripted crowd pools (exact fill, match + cover, missed refunds, overfund excess, cancelled refunds, 20-wallet overfund). Scripted stress, not real users, never counted as market fit. | Pools [8](https://getcuota.vercel.app/pool/8?c=ccd3zv), [9](https://getcuota.vercel.app/pool/9?c=ccd3zv), [10](https://getcuota.vercel.app/pool/10?c=ccd3zv), [11](https://getcuota.vercel.app/pool/11?c=ccd3zv), [12](https://getcuota.vercel.app/pool/12?c=ccd3zv), [20](https://getcuota.vercel.app/pool/20?c=ccd3zv), `prep/proof-crowd-pools.json`, `prep/proof-crowd-20.json` |
 | 690 claimed, 291 returned | Overfund proof on the current contract: raised 981 against 690, beneficiary claimed exactly 690, excess returned pro-rata 92.55 + 79.80 + 118.65. | [Claim tx](https://stellar.expert/explorer/testnet/tx/9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e), `prep/proof-excess.json` |
 | CCTP burn to auto-refund, closed | 1 Circle USDC burned on Base Sepolia, credited to Stellar pool 19, target missed, and the 1 USDC was refunded to the contributor on Stellar (not back to Base). Full loop, testnet. | [Burn](https://sepolia.basescan.org/tx/0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56), [credit](https://stellar.expert/explorer/testnet/tx/979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02), [refund](https://stellar.expert/explorer/testnet/tx/108fc8244b3ab1e0ac2be1cadf93b6696ac98646579de29ab65a9b6777b52757) |
 | 0 XLM | Beneficiary claim cost. Sponsored account, sponsored trustline, fee-bump pays the fee. | [Zero-XLM claim tx](https://stellar.expert/explorer/testnet/tx/8d8e584bac69d82c8e46c76f55550e7da7126b2cb90c666e70286211defadf91) (original rehearsal contract, see proof below) |
@@ -189,21 +189,27 @@ double excess refund paid 0. Contract tests 31/31.
 | Excess refund (269 payer) | `d8c3e76a4a7a5976a5e184c3fa281040832e69853b9a126758ed9291ef00ba6d` |
 | Excess refund (400 cover payer, dust sweep) | `73fe71334a23fb205860b76097c35b5d2b6fdfb580f03efc95249db34be55a92` |
 
-Crowd/stress pools (2026-12-18, scripted fresh wallets on the current
-contract, `prep/proof-crowd-pools.json` + `prep/proof-crowd-pool8.json`,
-scripts `scripts/crowd-pools.mjs`): 5 pools, 75 contributor wallets,
-75 contributions, 3 conditional match tranches, 4,288.11 test USDC
-contributed + 410 matched = 4,698.11 test USDC into escrow, zero
-failures. Scenarios: pool 8 exact fill 1,345/1,345 claimed (16
+Crowd/stress pools (2026-12-18 and 2026-12-24, scripted fresh wallets
+on the current contract, `prep/proof-crowd-pools.json` +
+`prep/proof-crowd-pool8.json` + `prep/proof-crowd-20.json`, scripts
+`scripts/crowd-pools.mjs` + `scripts/crowd-20.mjs`): 6 pools, 95
+contributor wallets, 95 contributions, 3 conditional match tranches,
+5,341.62 test USDC contributed + 410 matched = 5,751.62 test USDC into
+escrow, zero failures. Scenarios: pool 8 exact fill 1,345/1,345 claimed (16
 wallets); pool 9 match + cover, 800 + 200 match, claimed exactly
 1,000 at zero XLM (16); pool 10 missed target, 616.9 refunded in
 full + 120 match refund (14); pool 11 overfund 944.45 of 700,
 claimed exactly 700, 244.45 excess returned pro-rata (15); pool 12
-cancelled, 581.76 refunded + 90 match refund (14). These are
+cancelled, 581.76 refunded + 90 match refund (14); pool 20
+"Stress pool: 20 wallets (scripted)" overfund 1,053.51 of 1,000,
+claimed exactly 1,000 at zero XLM, 53.51 excess returned pro-rata
+to all 20 contributors, repeat excess refund paid 0 (claim tx
+`c5ce76be997115c2bad7eea2524652ccbf9f4539296fc1062466c2dc13b9669c`).
+These are
 scripted stress tests with our own test token, not real users.
 Friendsgiving (3 real people, 981 of 690, claimed) is separate and
 not counted in any number above. Receipt nickname labels in the
-proof are stress-script labels for rendering variety (41 of 59 new
+proof are stress-script labels for rendering variety (55 of 79 crowd-pool
 contributors named, rest wallet-id only), not identities.
 
 Previous contract (2026-12-17, superseded; its bills, including the

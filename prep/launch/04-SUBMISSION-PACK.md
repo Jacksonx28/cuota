@@ -17,8 +17,8 @@ automatically. Contributors refund via the keeper; if a match unlocks but the bi
 
 Scoreboard (Stellar testnet, honest labels): 3 real people paid the
 Friendsgiving bill 981 against a 690 target and the beneficiary
-claimed. Separately, 5 scripted crowd pools, 75 stress wallets,
-4,698.11 test USDC into escrow, zero failures (scripted stress, not
+claimed. Separately, 6 scripted crowd pools, 95 stress wallets,
+5,751.62 test USDC into escrow, zero failures (scripted stress, not
 real users). Overfund proof: beneficiary claimed exactly 690, excess
 291 returned pro-rata. CCTP loop closed: 1 Circle USDC burned on Base
 Sepolia, credited to Stellar pool 19, target missed, the 1 USDC was
@@ -113,9 +113,12 @@ CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK
 
 Contract tests 31 Cuota + 2 CCTP adapter. Fresh-wallet proofs:
 proof-excess.json 17/17, proof-backtest.json 22/22 through live APIs,
-proof-crowd-pools.json: 5 scripted crowd pools, 75 wallets, 4,698.11
-test USDC into escrow, zero failures (scripted stress, not real
-users; Friendsgiving 3 real people separate)
+proof-crowd-pools.json + proof-crowd-20.json: 6 scripted crowd
+pools, 95 wallets, 5,751.62 test USDC into escrow, zero failures
+(scripted stress, not real users; Friendsgiving 3 real people
+separate). Latest: pool 20, 20 scripted wallets, 1,053.51 of 1,000,
+claimed exactly 1,000 at zero XLM, 53.51 excess returned pro-rata,
+claim c5ce76be997115c2bad7eea2524652ccbf9f4539296fc1062466c2dc13b9669c
 (sponsor-drain hole found in back-test and capped). Scenario sweep:
 prep/SCENARIOS.md in repo.
 
@@ -137,7 +140,7 @@ prep/SCENARIOS.md in repo.
 
 1. DONE: Freighter pass, Friendsgiving created and paid by Jackson.
 2. DONE: real pool claimed, proof hashes above.
-3. Launch thread: Jackson posts it himself (not yet confirmed posted),
+3. Launch thread: Jackson posts it himself (posted https://x.com/kingjackson_eth/status/2135638789212999712),
    link added to submission if asked.
 4. Demo video recorded, approved, uploaded, link added above.
 5. DoraHacks sign-in, wallet link, terms tick, submit: Jackson himself.

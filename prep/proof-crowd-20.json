@@ -1,0 +1,498 @@
+{
+  "network": "testnet",
+  "feature": "crowd-stress-20-wallets",
+  "honesty": "Scripted fresh-wallet crowd/stress tests. Not real users, not strangers, no real money. Own test token (not Circle USDC). Friendsgiving (3 real people) is separate and excluded from these totals.",
+  "startedAt": "2026-12-24T16:28:40.602Z",
+  "site": "https://getcuota.vercel.app",
+  "contract": "CCD3ZVPQMATTAO5QNGYW2IV53S5MDI52N4RVKQTNE6NVRUKALQTOTG2E",
+  "contractTag": "ccd3zv",
+  "token": "CC7LRA6TKI4P5CLVI6RU6ESGA3LLHTNYMV6JOYYKM6QW6XBQEYVKG4FK",
+  "priorCrowd": {
+    "crowdPools": 5,
+    "contributorWallets": 75,
+    "contributions": 75,
+    "matchTranches": 3,
+    "contributedTestUsdc": "4288.11",
+    "matchedTestUsdc": "410",
+    "totalIntoEscrowTestUsdc": "4698.11",
+    "proof": "prep/proof-crowd-pools.json"
+  },
+  "pools": [
+    {
+      "key": "E",
+      "scenario": "overfund-excess-20-wallets",
+      "name": "Stress pool: 20 wallets (scripted)",
+      "target": "1000",
+      "contributorWallets": 20,
+      "contributedTestUsdc": "1053.51",
+      "match": null,
+      "organizer": "GA3C563GHHDHVZGJ76KZP3JVWGCXS5H3WTU3YVEDGIBZU3732VIHPPVT",
+      "beneficiary": "GBMNKLCFICGNUJOABV5BGABXI2FJQP3AJVAFVFEKUBFXY2O3PIUYCGWJ",
+      "covers": [
+        {
+          "payer": "GCNYCEVLJ5EUPPO65VYXF2KJFMBFRRIL352AGKBVBQSS7UHMLRQTQAUX",
+          "coveredFor": "GDGT2XT7X5WSXQE54SWXUNBKACBOR57IWA2QTWPP4WINWPSQZDAKOPD7",
+          "coveredName": "covered share E1 (stress test)",
+          "amount": "150.15"
+        }
+      ],
+      "contributions": [
+        {
+          "wallet": "GAVTHEYUEOGEYVPXIIQI62DYTYWOUEFB2AFMQ3ZQMYBDH3C2IX7JIIC7",
+          "amount": "12.34",
+          "cover": false,
+          "receiptName": "mika",
+          "tx": "a19028f89a9e641d500ab67291ccd7ddef5f96f50c01999a62d18b7d28a27488",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GAB3FBH4Y7DO72NFNF3DYVV6CANYPEETFOTMKTLCQQQ47T4GQQ7ZCLNU",
+          "amount": "25.5",
+          "cover": false,
+          "receiptName": "junho",
+          "tx": "f27503b8a8a8e443ad37e82d87d9d43983a220171dc1df084f5d1cf05849ca16",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GBOFBEKCQ7CTQA64YU5K5ESREN6OG5IRCAMVOAYZDUOOM2JOHL4PCGSR",
+          "amount": "7.77",
+          "cover": false,
+          "receiptName": null,
+          "tx": "ffa9d15aa763bdebcf0de6c22cf4610e24071e263f2ce7a85b3668e141bb1cfe",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GDMEFLGHWGPDGRXCT66Q4FRPAL2MR5GUZGNLWPRZSGIQUWOVL47Z5YJU",
+          "amount": "99.99",
+          "cover": false,
+          "receiptName": "sofia.r",
+          "tx": "93558f58f1214de40eeef6a085bf0db884b39a4886ad19cb73473f8b2b885905",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GDOVS4AZKV2GAJ6RNZSRRWTSWGDKLTS6AKADRHPRDYERGYKYTKJXU4KC",
+          "amount": "45.25",
+          "cover": false,
+          "receiptName": "leo_m",
+          "tx": "d5b47ddc953d81c1b9a418320a66acd56b3b5bc9f5a5217b52438a531aef890e",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GALZ5QP26HOX2VUALNTDJP3CCHMAZRJX7VQ3METIX2SRMQJV5YD2SHCI",
+          "amount": "120.5",
+          "cover": false,
+          "receiptName": null,
+          "tx": "962c86eed88741b505adce65ddedcc628321704ebe708a7a5961db32c784aa3d",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GCVTCDJMTLQXCBMHG4VILIZRYIHPC27K4T3GTV6MQJUJ4YQ64OPAP4GZ",
+          "amount": "33.33",
+          "cover": false,
+          "receiptName": "priya",
+          "tx": "715d8994b27c59272fb6f50446271dfd932c6d9d50c61fdf5d4077e0c48f3f03",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GB3CNJQ6GDKUJVCWQIHAS4WLFCCLTLSV64GSCGRE2IDUHB5MT4E637CV",
+          "amount": "64.64",
+          "cover": false,
+          "receiptName": "tomas",
+          "tx": "fac982f47d52070dec653290c5cc9097e0ad963a19bc304cc0acf546cd3b3df7",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GBCZWHRCA2EHFN462C4C2JCU23EM2R2EBZG57M2FTX7U7SQHWDN52SPR",
+          "amount": "88.8",
+          "cover": false,
+          "receiptName": null,
+          "tx": "740b4839807ad52f12a3e59347aec4d54162b21d4935a8e51d15af4f233b8fda",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GCNYCEVLJ5EUPPO65VYXF2KJFMBFRRIL352AGKBVBQSS7UHMLRQTQAUX",
+          "amount": "150.15",
+          "cover": true,
+          "receiptName": "zainab",
+          "tx": "a9d19dba5b33b5938420ba4fb3fcfa690847de9774da0162c242b92ccd2c7ef3",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GCJSPTFWVZFKFJAV64KWVLTSUAYBKRYJOKRLFK26LFK3V5TBIVRQJTZF",
+          "amount": "21.21",
+          "cover": false,
+          "receiptName": "kenji",
+          "tx": "736f6c89bd963c2e6f6b6e25c8afbde6f2fd01109e57e30f97c2e63941cf4753",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GA3U345HCVZY2F326VGSV2VTHCEKFNT6UHM6BPG4D7PLXH4SXRBUWXJJ",
+          "amount": "55.55",
+          "cover": false,
+          "receiptName": null,
+          "tx": "2c383f8541d594d5bde2a1bf86d9d11fe7378cd1dc0594c8a46c7eb137aec584",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GBV3AH5VVZMRR6IEFVNNFJRA7P6XOYCXTCHQHEPRQ6IO6OUZAE5KC4AS",
+          "amount": "9.99",
+          "cover": false,
+          "receiptName": "lucia",
+          "tx": "bcff8009c31537c77c3656ec85d4559d361b9f4a47a4bd61a4d2e78ee75baad4",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GBFJGBER7C7WWIROD7QVM46FMEPH6CO5MRLJVXTX4XKYEHBJMOKFAG22",
+          "amount": "41.41",
+          "cover": false,
+          "receiptName": "omar.f",
+          "tx": "de1028478ca65f2a05b6202ac44787557ee620e11f0ea394d161c6f62bc4bb50",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GBFTETY4NQUVOKHCCI6RSKT6BDGHAVUMNDQZ23BUT2RNTPHD5VYSY2NF",
+          "amount": "18.18",
+          "cover": false,
+          "receiptName": null,
+          "tx": "9032852a2ed69c4f208d3cc60cc2e05b566ee4596465ce0c9b77d11e567c6eb5",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GD5OAUDXE4VM3YBYEKVZV5MZE5J4X7LZDYOMGJRBA7RWRYQ3PVV6RBZY",
+          "amount": "5.39",
+          "cover": false,
+          "receiptName": "nina",
+          "tx": "94dda32b49d26244bb1afb473a1452a252953178c0e00a78b7c52940470c490f",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GA5LOVTK5JLVWLIPZWKQT6EZNNL6ML2QUAIGA52ZXKFE3BQOSWNIFFRZ",
+          "amount": "73.73",
+          "cover": false,
+          "receiptName": "felix",
+          "tx": "f703a71e2345bd6eb7d2793d9074e136e0c5b0267d4eec82aaf7336a524d2df1",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GAJBRZTNKRQGMAVDKSPX72OTVF2W5XSEI5CZBORPTZ6HCNFJPEHPPAHH",
+          "amount": "36.36",
+          "cover": false,
+          "receiptName": null,
+          "tx": "abb5747a6aeb00b1918202b9043ac3126901d2cae0caea016fbafd080d92797a",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GAHSW3MOTMV7VWYEN6Y4UTSRJ3MZA627CH2NNBQPZA3RQGFR5QST7MIR",
+          "amount": "58.58",
+          "cover": false,
+          "receiptName": "amara",
+          "tx": "51de16bf28ae76b394eaad68e175a24aeb72b952ba6d8c4a22f370f695978de1",
+          "attempt": 1,
+          "error": null
+        },
+        {
+          "wallet": "GDDNTCZ7DKKDGSFNLNTLDY7Z6CIVGMTTFJDKAUNZ3YU6O7SU5UBNV3ZZ",
+          "amount": "84.84",
+          "cover": false,
+          "receiptName": "diego",
+          "tx": "ef8c3baa3f0eebab9ce92bc02331e3d7ade9b50a998abcea4aa8abff64638237",
+          "attempt": 1,
+          "error": null
+        }
+      ],
+      "txs": {
+        "create_pool": "eaea024a33867fcb77116c41287a0e047ca1bd90d374d40891ae4db5cba45109",
+        "sponsor_onboard": "62a48c149728f836bdb0613a7df9e4b7738903f4b360e0aa11fa501355c5e039",
+        "claim": "c5ce76be997115c2bad7eea2524652ccbf9f4539296fc1062466c2dc13b9669c"
+      },
+      "checks": [
+        {
+          "name": "contributed total",
+          "ok": true,
+          "detail": "1053.51 vs 1053.51"
+        },
+        {
+          "name": "contributor count",
+          "ok": true,
+          "detail": "20"
+        },
+        {
+          "name": "effective reaches target",
+          "ok": true,
+          "detail": "1053.51"
+        },
+        {
+          "name": "beneficiary claimed exactly target",
+          "ok": true,
+          "detail": "1000.0000000"
+        },
+        {
+          "name": "beneficiary zero XLM before and after claim",
+          "ok": true,
+          "detail": "0.0000000 -> 0.0000000"
+        },
+        {
+          "name": "excess refunds sum exactly to overfund",
+          "ok": true,
+          "detail": "53.51 vs 53.51"
+        },
+        {
+          "name": "repeat excess refund pays 0",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "final state claimed",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "excess accounting on pool",
+          "ok": true,
+          "detail": "53.51"
+        },
+        {
+          "name": "pool page 200 + title",
+          "ok": true,
+          "detail": "200 Paid/Cancelled/Refunded/Open"
+        },
+        {
+          "name": "receipt 200 + date",
+          "ok": true,
+          "detail": "200"
+        }
+      ],
+      "startedAt": "2026-12-24T16:28:40.705Z",
+      "poolId": 20,
+      "deadline": "2026-12-24T18:30:57.000Z",
+      "stateAfterContributions": {
+        "name": "Stress pool: 20 wallets (scripted)",
+        "target": "1000",
+        "contributed": "1053.51",
+        "effective": "1053.51",
+        "matchAmount": "0",
+        "matchUnlocked": false,
+        "matchRefunded": false,
+        "claimed": false,
+        "cancelled": false,
+        "contributors": 20,
+        "excessRefunded": "0",
+        "excessClaims": 0,
+        "deadline": "2026-12-24T18:30:57.000Z",
+        "organizer": "GA3C563GHHDHVZGJ76KZP3JVWGCXS5H3WTU3YVEDGIBZU3732VIHPPVT",
+        "beneficiary": "GBMNKLCFICGNUJOABV5BGABXI2FJQP3AJVAFVFEKUBFXY2O3PIUYCGWJ"
+      },
+      "claim": {
+        "onboardTx": "62a48c149728f836bdb0613a7df9e4b7738903f4b360e0aa11fa501355c5e039",
+        "claimTx": "c5ce76be997115c2bad7eea2524652ccbf9f4539296fc1062466c2dc13b9669c",
+        "beneficiaryXlmBeforeClaim": "0.0000000",
+        "beneficiaryUsdcAfterClaim": "1000.0000000",
+        "beneficiaryXlmAfterClaim": "0.0000000"
+      },
+      "excessTestUsdc": "53.51",
+      "excessRefunds": [
+        {
+          "wallet": "GAVTHEYUEOGEYVPXIIQI62DYTYWOUEFB2AFMQ3ZQMYBDH3C2IX7JIIC7",
+          "contributed": "12.34",
+          "excessReturned": "0.6267746",
+          "tx": "5334b130011551907b7c61f5c530aff25dc5d35a54c9fe72bc1fc4d8bf1a2fc2"
+        },
+        {
+          "wallet": "GAB3FBH4Y7DO72NFNF3DYVV6CANYPEETFOTMKTLCQQQ47T4GQQ7ZCLNU",
+          "contributed": "25.5",
+          "excessReturned": "1.2951989",
+          "tx": "7d2df3cd9d8f462402412b609c2ff4b648fff1e9123f0db5b63a219325c7ba16"
+        },
+        {
+          "wallet": "GBOFBEKCQ7CTQA64YU5K5ESREN6OG5IRCAMVOAYZDUOOM2JOHL4PCGSR",
+          "contributed": "7.77",
+          "excessReturned": "0.3946547",
+          "tx": "24e666bec5f1f7de6fbeadf6383cd558badd5df70363c96a586613533a9701b0"
+        },
+        {
+          "wallet": "GDMEFLGHWGPDGRXCT66Q4FRPAL2MR5GUZGNLWPRZSGIQUWOVL47Z5YJU",
+          "contributed": "99.99",
+          "excessReturned": "5.0787034",
+          "tx": "96019549eb0cbfa852e6337bcdf66bc0108f0c6dbddf1a0d86b01186ba12a89e"
+        },
+        {
+          "wallet": "GDOVS4AZKV2GAJ6RNZSRRWTSWGDKLTS6AKADRHPRDYERGYKYTKJXU4KC",
+          "contributed": "45.25",
+          "excessReturned": "2.2983431",
+          "tx": "8f8a00ab5d75a27217a4783d86926b8841ad5e70dbf43841c2466c1d9b248074"
+        },
+        {
+          "wallet": "GALZ5QP26HOX2VUALNTDJP3CCHMAZRJX7VQ3METIX2SRMQJV5YD2SHCI",
+          "contributed": "120.5",
+          "excessReturned": "6.1204497",
+          "tx": "14823e45e8ba209cdc60c64fc172fc72e8aa63af337b4abad2fb3ba1c95c7073"
+        },
+        {
+          "wallet": "GCVTCDJMTLQXCBMHG4VILIZRYIHPC27K4T3GTV6MQJUJ4YQ64OPAP4GZ",
+          "contributed": "33.33",
+          "excessReturned": "1.6929011",
+          "tx": "cbf50a879f33a3750a4bad4d1490e88fb4776f9e28788e0e022c3f09da683505"
+        },
+        {
+          "wallet": "GB3CNJQ6GDKUJVCWQIHAS4WLFCCLTLSV64GSCGRE2IDUHB5MT4E637CV",
+          "contributed": "64.64",
+          "excessReturned": "3.2832022",
+          "tx": "d1b309b9698ad65a7ae253a9c37f080539960b2ea3a9b7458b1c1ea94c2c9280"
+        },
+        {
+          "wallet": "GBCZWHRCA2EHFN462C4C2JCU23EM2R2EBZG57M2FTX7U7SQHWDN52SPR",
+          "contributed": "88.8",
+          "excessReturned": "4.5103397",
+          "tx": "03b0af6b9601ef60292983b4e0dc7c2d77afd153b9fdaa9b75ce3870a8aaf8bb"
+        },
+        {
+          "wallet": "GCNYCEVLJ5EUPPO65VYXF2KJFMBFRRIL352AGKBVBQSS7UHMLRQTQAUX",
+          "contributed": "150.15",
+          "excessReturned": "7.6264359",
+          "tx": "796c3ea2015a1009e79b1e8154caeda9ff43b11f22498dcba4fc2f2beaac05b2"
+        },
+        {
+          "wallet": "GCJSPTFWVZFKFJAV64KWVLTSUAYBKRYJOKRLFK26LFK3V5TBIVRQJTZF",
+          "contributed": "21.21",
+          "excessReturned": "1.0773007",
+          "tx": "1d288768119ec4a5ee48b7dc74c835e456a436c689f63aa1928b0e75eecfc6fb"
+        },
+        {
+          "wallet": "GA3U345HCVZY2F326VGSV2VTHCEKFNT6UHM6BPG4D7PLXH4SXRBUWXJJ",
+          "contributed": "55.55",
+          "excessReturned": "2.8215019",
+          "tx": "78a3758105d68bb08207152c1ea7800dd3085d6d60af7c41132e6cb518ec9c25"
+        },
+        {
+          "wallet": "GBV3AH5VVZMRR6IEFVNNFJRA7P6XOYCXTCHQHEPRQ6IO6OUZAE5KC4AS",
+          "contributed": "9.99",
+          "excessReturned": "0.5074132",
+          "tx": "dcef3e9c3344a72efefbe4691a3c2ce6313d7462c216a6faf835465596d993bf"
+        },
+        {
+          "wallet": "GBFJGBER7C7WWIROD7QVM46FMEPH6CO5MRLJVXTX4XKYEHBJMOKFAG22",
+          "contributed": "41.41",
+          "excessReturned": "2.1033014",
+          "tx": "3452fbfe89803c24010a96bb4b1a762ba2945903e4dfc08558352392f95eebcc"
+        },
+        {
+          "wallet": "GBFTETY4NQUVOKHCCI6RSKT6BDGHAVUMNDQZ23BUT2RNTPHD5VYSY2NF",
+          "contributed": "18.18",
+          "excessReturned": "0.9234006",
+          "tx": "9f9da499688bf53c213b3e96003c8394301a8f635e1eb17f17319f413dbaac2d"
+        },
+        {
+          "wallet": "GD5OAUDXE4VM3YBYEKVZV5MZE5J4X7LZDYOMGJRBA7RWRYQ3PVV6RBZY",
+          "contributed": "5.39",
+          "excessReturned": "0.2737694",
+          "tx": "5ba31a780709feefa1aa2078cadde03c8d8086ee399b197e56e7d299ff9087d9"
+        },
+        {
+          "wallet": "GA5LOVTK5JLVWLIPZWKQT6EZNNL6ML2QUAIGA52ZXKFE3BQOSWNIFFRZ",
+          "contributed": "73.73",
+          "excessReturned": "3.7449025",
+          "tx": "8fa7c8eb6d57e99df2441d73c4a888c312e26397d8a300a0fe8da050e4659d80"
+        },
+        {
+          "wallet": "GAJBRZTNKRQGMAVDKSPX72OTVF2W5XSEI5CZBORPTZ6HCNFJPEHPPAHH",
+          "contributed": "36.36",
+          "excessReturned": "1.8468012",
+          "tx": "edb8fb653890cc79565e0005f82a0d20b5e42731923ab7364447b2d02809032b"
+        },
+        {
+          "wallet": "GAHSW3MOTMV7VWYEN6Y4UTSRJ3MZA627CH2NNBQPZA3RQGFR5QST7MIR",
+          "contributed": "58.58",
+          "excessReturned": "2.975402",
+          "tx": "64686b3e5fcbe7e02106407de7347e4cf005289060f8da359802db86d4ae33d1"
+        },
+        {
+          "wallet": "GDDNTCZ7DKKDGSFNLNTLDY7Z6CIVGMTTFJDKAUNZ3YU6O7SU5UBNV3ZZ",
+          "contributed": "84.84",
+          "excessReturned": "4.3092038",
+          "tx": "1874f2736f241b925ba85847ba90b1fb3afea8b90892304349f2c0de683ae297"
+        }
+      ],
+      "excessReturnedTotal": "53.51",
+      "finalState": {
+        "name": "Stress pool: 20 wallets (scripted)",
+        "target": "1000",
+        "contributed": "1053.51",
+        "effective": "1053.51",
+        "matchAmount": "0",
+        "matchUnlocked": false,
+        "matchRefunded": false,
+        "claimed": true,
+        "cancelled": false,
+        "contributors": 20,
+        "excessRefunded": "53.51",
+        "excessClaims": 20,
+        "deadline": "2026-12-24T18:30:57.000Z",
+        "organizer": "GA3C563GHHDHVZGJ76KZP3JVWGCXS5H3WTU3YVEDGIBZU3732VIHPPVT",
+        "beneficiary": "GBMNKLCFICGNUJOABV5BGABXI2FJQP3AJVAFVFEKUBFXY2O3PIUYCGWJ"
+      },
+      "pages": {
+        "url": "https://getcuota.vercel.app/pool/20?c=ccd3zv",
+        "receiptUrl": "https://getcuota.vercel.app/pool/20/receipt?c=ccd3zv",
+        "poolPageStatus": 200,
+        "receiptStatus": 200,
+        "titleOnPage": true,
+        "statusWordsOnPage": [
+          "Paid",
+          "Cancelled",
+          "Refunded",
+          "Open"
+        ],
+        "receiptHasDate": true,
+        "targetOnReceipt": true
+      },
+      "elapsedSec": "297.2",
+      "finishedAt": "2026-12-24T16:33:37.847Z"
+    }
+  ],
+  "failures": [],
+  "aggregate": {
+    "crowdPools": 6,
+    "scenarios": [
+      "prior 5 pools (pool8 exact fill, match+cover, missed refunds, overfund excess, cancelled refunds)",
+      "overfund-excess-20-wallets"
+    ],
+    "contributorWallets": 95,
+    "contributions": 95,
+    "matchTranches": 3,
+    "contributedTestUsdc": "5341.62",
+    "matchedTestUsdc": "410",
+    "totalIntoEscrowTestUsdc": "5751.62",
+    "prior": {
+      "crowdPools": 5,
+      "contributorWallets": 75,
+      "contributions": 75,
+      "matchTranches": 3,
+      "contributedTestUsdc": "4288.11",
+      "matchedTestUsdc": "410",
+      "totalIntoEscrowTestUsdc": "4698.11",
+      "proof": "prep/proof-crowd-pools.json"
+    },
+    "note": "Scripted fresh-wallet crowd/stress tests on Stellar testnet with our own test token. Not real users. Friendsgiving (3 real people) is separate and not counted here."
+  },
+  "updatedAt": "2026-12-24T16:33:37.856Z",
+  "finishedAt": "2026-12-24T16:33:37.855Z",
+  "elapsedSec": "297.3"
+}
