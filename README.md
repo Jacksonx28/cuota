@@ -118,7 +118,7 @@ cost nothing beyond testnet rent when entries need extending.
 - Refund and excess transfers need the recipient to hold a trustline
   for the pool token; without one the transfer cannot land and the
   keeper retries hourly until it exists (pool 19 proved this).
-- Cuota does not pay naira. Bank conversion is the beneficiary's own
+- Cuota settles in USDC. Bank conversion is the beneficiary's own
   off-ramp step until a licensed anchor or off-ramp partner exists.
 
 ## Who it is for
@@ -436,7 +436,7 @@ contract. Execute/reconcile also unit-proven; live rejection proofs in
 ## Not built yet
 - Muxed bill addresses for memo-free attribution (optional).
 - Contribution credit passport (deferred).
-- Naira payout. Cuota does not pay naira today; that needs a licensed
+- Bank payout. Cuota settles in USDC today; bank payout needs a licensed
   anchor or off-ramp partner and is not claimed anywhere in the product.
 
 ## Originality

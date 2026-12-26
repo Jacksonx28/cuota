@@ -8,12 +8,12 @@ presses submit himself. Muse never does those steps.
 
 Title: Cuota
 Tagline: Everyone pays their share. Nobody holds the money.
-Demo video (public, uploaded 21 Dec 2026): https://youtu.be/B8S-mBV3d30
+Demo video (public, fixed cut re-uploaded 23 Dec 2026): https://youtu.be/B8S-mBV3d30
 
 Description:
 A group bill where the organiser never touches the money, the named
-beneficiary claims at zero XLM, and a missed target refunds everyone
-automatically. Contributors refund via the keeper; if a match unlocks but the bill still misses, the organiser cancels to release the match refund.
+beneficiary claims at zero XLM, and a missed target refunds
+contributors automatically via the keeper; if a match unlocks but the bill still misses, the organiser cancels to release the match refund.
 
 Scoreboard (Stellar testnet, honest labels): 3 real people paid the
 Friendsgiving bill 981 against a 690 target and the beneficiary
@@ -56,10 +56,9 @@ USDC contributions via Circle CCTP are proven end to end on testnet:
 Stellar (hashes in proof section). Lost claim codes can be rotated by
 the organiser before claim without moving funds or changing the payee.
 
-Nigerian-led, global product: the group-collection behaviour is home
-turf, the rails are Stellar, amounts are USDC, and Cuota makes no naira
-payout promise. Bank conversion is the beneficiary's own off-ramp step
-until a licensed partner exists.
+Global product: the rails are Stellar, amounts are in USDC.
+Bank conversion is the beneficiary's own off-ramp step until a
+licensed partner exists.
 
 Tech stack: Soroban smart contract (Rust, soroban-sdk), Stellar testnet,
 sponsored reserves (CAP-33), fee-bump transactions, Next.js frontend,
@@ -73,7 +72,7 @@ Links:
 - How it works: https://getcuota.vercel.app/how-it-works
 - Demo video (2:02, refusal first): https://youtu.be/B8S-mBV3d30
 - Real pool (Friendsgiving, claimed): https://getcuota.vercel.app/pool/1
-- Crowd stress pools (scripted, labelled): pool 8 exact fill, pool 9 match+cover, pool 10 missed refunds, pool 11 overfund excess, pool 12 cancelled refunds, all ?c=ccd3zv
+- Crowd stress pools (scripted, labelled): pool 8 exact fill, pool 9 match+cover, pool 10 missed refunds, pool 11 overfund excess, pool 12 cancelled refunds, pool 20 20-wallet overfund, all ?c=ccd3zv
 
 Verify in 60 seconds, no keys: clone the repo, then
 cd scripts && npm install && node verify.mjs
@@ -127,7 +126,7 @@ prep/SCENARIOS.md in repo.
 - Testnet only, no real money moved. Demo bills use test USDC from
   our own issuer, not Circle USDC; Circle USDC appears only in the
   CCTP pool.
-- No naira payout and no licensed off-ramp partner yet.
+- No licensed off-ramp partner yet.
 - CCTP cross-chain contributions proven end to end on testnet 2026-12-19: Base Sepolia burn 0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56 (1 USDC), Iris attestation complete, relay Stellar tx 979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02, pool 19 credited 1 USDC.
 - Muxed bill addresses and contribution credit passport deferred.
 - Cover-my-share links built and proven 2026-12-17 (prep/proof-cover.json, 13/13 fresh-wallet rows; refund and withdrawal rights follow the payer).
