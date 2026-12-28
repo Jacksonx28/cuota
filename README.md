@@ -2,9 +2,9 @@
 
 **A group bill where the organiser never touches the money, the named
 beneficiary claims at zero XLM, and a missed target refunds contributors
-through an hourly keeper.**
+through an hourly external keeper.**
 
-Contributors refund automatically via the keeper on a missed target. One edge case: if a match unlocks but the bill still misses its target, the organiser cancels to release the match refund (see Limits).
+Contributors refund via an hourly external keeper (operated through judging; the repo does not self-schedule) on a missed target. One edge case: if a match unlocks but the bill still misses its target, the organiser cancels to make the match refund eligible, and that refund currently needs a manual trigger (anyone can tap it) until the keeper planner update is in the running keeper (see Plain limits).
 
 Everyone pays their share. Nobody holds the money.
 
@@ -22,7 +22,7 @@ there is no account system.
 
 | Number | What it means | Receipt |
 |---|---|---|
-| 3 real people, 981 claimed | Friendsgiving: target 690, paid 312 + 269 + 400 covering a friend's share, beneficiary claimed 981 under that bill's original terms. Real people, testnet money. | [Bill](https://getcuota.vercel.app/pool/1), [claim tx](https://stellar.expert/explorer/testnet/tx/aed071f336b43cb1e3bdaeefc1056861b4ce2406fc767f315513c6f3a979d3de) |
+| 3 real people, 981 claimed | Friendsgiving: target 690, paid 312 + 269 + 400 covering a friend's share, beneficiary claimed 981 under that bill's original terms. Real people, testnet money. | [Bill](https://getcuota.vercel.app/pool/1?c=caeluoya), [claim tx](https://stellar.expert/explorer/testnet/tx/aed071f336b43cb1e3bdaeefc1056861b4ce2406fc767f315513c6f3a979d3de) |
 | 95 stress wallets, 5,751.62 test USDC, zero failures | 6 scripted crowd pools (exact fill, match + cover, missed refunds, overfund excess, cancelled refunds, 20-wallet overfund). Scripted stress, not real users, never counted as market fit. | Pools [8](https://getcuota.vercel.app/pool/8?c=ccd3zv), [9](https://getcuota.vercel.app/pool/9?c=ccd3zv), [10](https://getcuota.vercel.app/pool/10?c=ccd3zv), [11](https://getcuota.vercel.app/pool/11?c=ccd3zv), [12](https://getcuota.vercel.app/pool/12?c=ccd3zv), [20](https://getcuota.vercel.app/pool/20?c=ccd3zv), `prep/proof-crowd-pools.json`, `prep/proof-crowd-20.json` |
 | 690 claimed, 291 returned | Overfund proof on the current contract: raised 981 against 690, beneficiary claimed exactly 690, excess returned pro-rata 92.55 + 79.80 + 118.65. | [Claim tx](https://stellar.expert/explorer/testnet/tx/9110cf9d0bff274f7eb613fe7aebbe147545b36a1fb23e5b4a2c89fb0fed183e), `prep/proof-excess.json` |
 | CCTP burn to auto-refund, closed | 1 Circle USDC burned on Base Sepolia, credited to Stellar pool 19, target missed, and the 1 USDC was refunded to the contributor on Stellar (not back to Base). Full loop, testnet. | [Burn](https://sepolia.basescan.org/tx/0xcc72e74f8aefb5a7c068e8ba0de07a4ca89363ded54763874434239059938e56), [credit](https://stellar.expert/explorer/testnet/tx/979018ea134a80d76457293f67478a877a388b8751cd50394a2138fd3727bd02), [refund](https://stellar.expert/explorer/testnet/tx/108fc8244b3ab1e0ac2be1cadf93b6696ac98646579de29ab65a9b6777b52757) |
@@ -35,7 +35,7 @@ there is no account system.
    opening seconds: [youtu.be/B8S-mBV3d30](https://youtu.be/B8S-mBV3d30)
 2. **2:05 Open the real bill.** Friendsgiving, paid 981 of 690, every
    contributor line links to its transaction:
-   [getcuota.vercel.app/pool/1](https://getcuota.vercel.app/pool/1)
+   [getcuota.vercel.app/pool/1?c=caeluoya](https://getcuota.vercel.app/pool/1?c=caeluoya)
 3. **2:35 Try it with no wallet.** Live app, labelled demo wallet built
    in, create a bill and pay a share:
    [getcuota.vercel.app](https://getcuota.vercel.app)
@@ -77,7 +77,7 @@ pro-rata excess refund protects every bill on the current contract).
 | Fee-bump transaction | Sponsor pays the claim fee; beneficiary signs only their own claim, validated before wrapping | `app/src/app/api/sponsor/claim/route.ts` |
 | Circle CCTP adapter | Validates the attested burn message on-chain, calls the forwarder, measures the minted delta, credits the pool in one transaction | `contracts/cctp-adapter/src/lib.rs`, relayer `app/src/app/api/cctp/relay/route.ts` |
 | Contract events + storage reads | Contributor lines, receipts, and My bills read from chain state, not a database of record | `app/src/lib/cuota.ts` |
-| Keepers | Auto-refund keeper triggers owed refunds hourly; TTL keeper extends storage every 48 hours, before entries archive during judging | `scripts/refund-keeper.mjs`, `scripts/ttl-keeper.mjs` |
+| Keepers | External auto-refund keeper, run hourly through judging (not self-scheduled by this repo), triggers owed refunds; TTL keeper extends storage every 48 hours, before entries archive during judging | `scripts/refund-keeper.mjs`, `scripts/ttl-keeper.mjs` |
 
 ## Judging criteria map
 
@@ -92,9 +92,12 @@ pro-rata excess refund protects every bill on the current contract).
 
 The beneficiary needs zero XLM: the sponsor pays account and trustline
 reserves and the claim fee. Contributors pay their own Stellar fees
-(testnet XLM in this deployment). The refund keeper runs hourly and the
-TTL keeper every 48 hours through judging; most runs send nothing and
-cost nothing beyond testnet rent when entries need extending.
+(testnet XLM in this deployment). The refund keeper is run hourly
+through judging on an external schedule (this repo does not
+self-schedule it) and the TTL keeper every 48 hours; most runs send
+nothing and cost nothing beyond
+testnet rent when entries need extending. Per-run sponsor fees are
+capped, so actions beyond the cap defer to the next run.
 
 ## Plain limits
 
@@ -106,8 +109,12 @@ cost nothing beyond testnet rent when entries need extending.
 - Unlocked-match edge case: if a matching tranche unlocks but the
   effective total still misses the target at deadline, the match refund
   path returns 0 until the organiser cancels, which frees the full
-  match refund (cancel has no deadline check). No live pool is in that
-  state. The one-line contract fix is a post-hackathon change, because
+  match refund (cancel has no deadline check), after which the match
+  refund is eligible in full; in the currently running keeper that
+  cancelled-and-unlocked refund still needs a manual trigger (anyone
+  can tap it, funds go only to the matcher) until the planner update
+  is deployed to the keeper runtime. No live pool is in that state.
+  The one-line contract fix is a post-hackathon change, because
   redeploying now would churn the adapter wiring and every proof hash
   days before submission.
 - Lost claim code: the code is saved in the organiser's browser and
@@ -394,7 +401,14 @@ full plus locked match, cancelled pool refunded plus match,
 claimed overfund excess returned exactly pro-rata, open pool
 untouched, second run a no-op at 0 fee. First full run also
 cleared 15 owed refunds (350 test USDC) on an earlier generation.
-Run hourly through judging; most runs send nothing and cost 0.
+Run hourly through judging on an external schedule (the repo does
+not self-schedule it); most runs send nothing and cost 0. Legacy
+pools whose contributor events have aged out of RPC retention, and
+cancelled bills with an unlocked match (eligible after organiser
+cancellation), currently need a manual trigger until the planner
+update is in the running keeper; refunds without a recipient
+trustline, and actions beyond the per-run sponsor fee cap, defer
+to a later run.
 
 ```bash
 cd scripts && node refund-keeper.mjs --dry-run

@@ -71,7 +71,7 @@ Links:
 - Repo: https://github.com/Jacksonx28/cuota
 - How it works: https://getcuota.vercel.app/how-it-works
 - Demo video (2:02, refusal first): https://youtu.be/B8S-mBV3d30
-- Real pool (Friendsgiving, claimed): https://getcuota.vercel.app/pool/1
+- Real pool (Friendsgiving, claimed): https://getcuota.vercel.app/pool/1?c=caeluoya
 - Crowd stress pools (scripted, labelled): pool 8 exact fill, pool 9 match+cover, pool 10 missed refunds, pool 11 overfund excess, pool 12 cancelled refunds, pool 20 20-wallet overfund, all ?c=ccd3zv
 
 Verify in 60 seconds, no keys: clone the repo, then
@@ -131,8 +131,8 @@ prep/SCENARIOS.md in repo.
 - Muxed bill addresses and contribution credit passport deferred.
 - Cover-my-share links built and proven 2026-12-17 (prep/proof-cover.json, 13/13 fresh-wallet rows; refund and withdrawal rights follow the payer).
 - Sponsor service rate limits are durable (Upstash) in production.
-- Unlocked-match edge case: match unlocked but target missed at deadline needs organiser cancel to free the match refund (cancel has no deadline check, then match refunds in full). No live pool in that state; one-line fix post-hackathon to avoid adapter and proof churn before submission.
-- Costs: sponsor pays beneficiary reserves and claim fee, beneficiary zero XLM; refund keeper hourly, TTL keeper every 48 hours through judging.
+- Unlocked-match edge case: match unlocked but target missed at deadline needs organiser cancel to make the match refund eligible (cancel has no deadline check, then the full match is refundable; currently a manual trigger, anyone can tap it, until the keeper planner update is in the running keeper). No live pool in that state; one-line contract fix post-hackathon to avoid adapter and proof churn before submission.
+- Costs: sponsor pays beneficiary reserves and claim fee, beneficiary zero XLM; external refund keeper run hourly through judging (repo does not self-schedule it; legacy pools with aged-out contributor events need a manual trigger, missing recipient trustlines and the per-run sponsor fee cap defer actions to a later run), TTL keeper every 48 hours through judging.
 - Jackson's redesign shipped live 2026-12-17 (scroll story, receipt studio, mobile drawer).
 
 ## Jackson-only checklist
