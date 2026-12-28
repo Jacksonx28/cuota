@@ -82,7 +82,7 @@ export default function CreatePage() {
       e.target = "Set a target above zero, in USDC, up to 7 decimal places.";
     if (!deadline || new Date(deadline).getTime() <= Date.now())
       e.deadline =
-        "Pick a deadline in the future. Miss the target and contributors refund automatically via the keeper.";
+        "Pick a deadline in the future. Miss the target and contributors refund via the keeper; an unlocked match on a missed bill needs the organiser to cancel to release the match refund.";
     if (useMatch) {
       const ma = Number(matchAmount);
       const mt = Number(matchThreshold);

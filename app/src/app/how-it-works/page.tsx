@@ -54,7 +54,7 @@ const steps = [
   {
     icon: faDoorOpen,
     title: "Contributors can exit, nobody is trapped",
-    body: "A contributor can request to withdraw their exact share. It opens after 48 hours, or sooner if a majority of the other contributors vote to waive the delay. A hostile group cannot trap anyone past 48 hours. If the target is met first, exits void and the money belongs to the beneficiary. The organiser can also cancel a bill before the target is met, which refunds everyone and pays the organiser nothing.",
+    body: "A contributor can request to withdraw their exact share. It opens after 48 hours, or sooner if a majority of the other contributors vote to waive the delay. A hostile group cannot trap anyone past 48 hours. If the target is met first, exits void and the money belongs to the beneficiary. The organiser can also cancel a bill before the target is met, which refunds contributors and the matcher via the keeper and pays the organiser nothing.",
   },
   {
     icon: faHandHoldingHand,

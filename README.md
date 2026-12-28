@@ -1,8 +1,8 @@
 # Cuota
 
 **A group bill where the organiser never touches the money, the named
-beneficiary claims at zero XLM, and a missed target refunds everyone
-automatically.**
+beneficiary claims at zero XLM, and a missed target refunds contributors
+through an hourly keeper.**
 
 Contributors refund automatically via the keeper on a missed target. One edge case: if a match unlocks but the bill still misses its target, the organiser cancels to release the match refund (see Limits).
 
