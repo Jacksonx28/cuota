@@ -130,8 +130,12 @@ export function planPool(pool, contract, nowSec) {
   const contributors = pool.contributors ?? null;
   const actions = [];
 
+  // Contract semantics: an unlocked match on a missed (uncancelled)
+  // bill is not refundable until the organiser cancels; once
+  // cancelled, match_refund is allowed regardless of unlock state.
   const matchRefundOwed =
-    pool.matcher && !pool.match_refunded && BigInt(pool.match_amount ?? 0n) > 0n && !pool.match_unlocked;
+    pool.matcher && !pool.match_refunded && BigInt(pool.match_amount ?? 0n) > 0n &&
+    (pool.cancelled || !pool.match_unlocked);
   const contributorActions = (kind) => {
     if (contributors === null) return [{ kind, needsContributors: true }];
     return contributors.map((who) => ({ kind, who }));

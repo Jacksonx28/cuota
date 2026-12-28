@@ -66,6 +66,28 @@ test('cancelled pool refunds contributors and match immediately', () => {
   assert.deepEqual(kinds(plan), ['refund:GALICE', 'refund:GBOB', 'match_refund:GMATCH']);
 });
 
+test('cancelled pool with unlocked match queues match_refund', () => {
+  const plan = planPool(
+    pool({ cancelled: true, deadline: NOW + 1000, matcher: 'GMATCH', match_amount: base(20), match_unlocked: true, match_deadline: NOW + 1000 }),
+    CURRENT,
+    NOW,
+  );
+  assert.equal(plan.phase, 'cancelled');
+  assert.deepEqual(kinds(plan), ['refund:GALICE', 'refund:GBOB', 'match_refund:GMATCH']);
+});
+
+test('missed target with unlocked match does not queue match_refund', () => {
+  // Effective total 40 + 20 unlocked match = 60 < 100 target: missed,
+  // but the contract returns 0 for match_refund until organiser cancel.
+  const plan = planPool(
+    pool({ matcher: 'GMATCH', match_amount: base(20), match_unlocked: true }),
+    CURRENT,
+    NOW,
+  );
+  assert.equal(plan.phase, 'missed');
+  assert.deepEqual(kinds(plan), ['refund:GALICE', 'refund:GBOB']);
+});
+
 test('claimed overfund returns excess per source, matcher combined once', () => {
   const plan = planPool(
     pool({
